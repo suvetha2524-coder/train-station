@@ -2,7 +2,7 @@
 
 A responsive 2D train-station platform game built with HTML, CSS, vanilla JavaScript, and the HTML canvas API. No build step or dependencies are required.
 
-The animated main menu includes Play, Instructions, Settings, and Credits, with a moving train and a toggle for animated scenery.
+The animated main menu includes Play, Instructions, Settings, and Credits, with a moving train and a toggle for animated scenery. The audio settings provide generated background music, train engine and horn sounds, spoken station announcements, and signal/button tones, each with its own saved volume slider.
 
 The first station is a beginner level with two platform tracks, one junction, one arriving service, and one departing service. Its guided tutorial walks through assigning Platform 2, safely switching J1 red/green, driving the arrival, and watching the departure clear.
 
@@ -42,6 +42,7 @@ train-station/
 - Jump with **Space**, **Up Arrow**, or **W**.
 - Accelerate the arriving train by holding **I** or moving the throttle slider.
 - Brake with **K** or the brake slider; begin braking before the stopping point for a smooth arrival.
+- Sound the train horn with **H** or the **HORN** button. Adjust music, train, announcement, and interface volumes in **Settings**.
 - The train follows its assigned route and stops at the platform. Red signals, occupied blocks, and unsafe train clearances prevent movement until the route is safe; each new safety hold adds a station-minute penalty.
 - Earn points by assigning a clear platform and completing each arrival/departure schedule. Unsafe movement, signal changes, and occupied-platform mistakes reduce your score and add penalties shown in the HUD.
 - On touch screens, use the on-screen arrow buttons.

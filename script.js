@@ -202,7 +202,191 @@
     { title: "Watch the departure", instruction: "CITY-62 is the only departing train. Follow its status on the board; it clears the simple platform track automatically." }
   ];
 
-  const keys = { left: false, right: false, jump: false, accelerate: false, trainBrake: false };
+  const AUDIO_SETTINGS_KEY = "platform-express-audio-v1";
+  const AUDIO_GROUPS = ["music", "train", "announcements", "interface"];
+  function loadAudioVolumes() {
+    const defaults = { music: 24, train: 55, announcements: 70, interface: 40 };
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(AUDIO_SETTINGS_KEY) || "null");
+      for (const group of AUDIO_GROUPS) {
+        if (Number.isFinite(saved?.[group])) defaults[group] = Math.max(0, Math.min(100, saved[group]));
+      }
+    } catch (error) {
+      console.warn("Unable to load Platform Express audio settings.", error);
+    }
+    return defaults;
+  }
+  const audioVolumes = loadAudioVolumes();
+  let audioContext = null;
+  let musicGain = null;
+  let trainGain = null;
+  let interfaceGain = null;
+  let engineGain = null;
+  let engineOscillator = null;
+  let engineHarmonic = null;
+  let musicTimer = null;
+  let musicStep = 0;
+  let musicPlaying = false;
+  let audioWarningShown = false;
+  const keys = { left: false, right: false, jump: false, accelerate: false, trainBrake: false, horn: false };
+  function ensureAudioContext() {
+    if (!audioContext) {
+      const AudioContextConstructor = window.AudioContext || window.webkitAudioContext;
+      if (!AudioContextConstructor) {
+        if (!audioWarningShown) console.warn("Web Audio is unavailable; game sound effects are disabled.");
+        audioWarningShown = true;
+        return null;
+      }
+      try {
+        audioContext = new AudioContextConstructor();
+        musicGain = audioContext.createGain();
+        trainGain = audioContext.createGain();
+        interfaceGain = audioContext.createGain();
+        engineGain = audioContext.createGain();
+        engineOscillator = audioContext.createOscillator();
+        engineHarmonic = audioContext.createOscillator();
+        const engineFilter = audioContext.createBiquadFilter();
+        engineOscillator.type = "sawtooth";
+        engineOscillator.frequency.value = 42;
+        engineHarmonic.type = "triangle";
+        engineHarmonic.frequency.value = 84;
+        engineFilter.type = "lowpass";
+        engineFilter.frequency.value = 190;
+        engineGain.gain.value = 0;
+        engineOscillator.connect(engineFilter);
+        engineHarmonic.connect(engineFilter);
+        engineFilter.connect(engineGain);
+        engineGain.connect(trainGain);
+        musicGain.connect(audioContext.destination);
+        trainGain.connect(audioContext.destination);
+        interfaceGain.connect(audioContext.destination);
+        engineOscillator.start();
+        engineHarmonic.start();
+        applyAudioVolumes();
+      } catch (error) {
+        console.warn("Unable to initialize Platform Express audio.", error);
+        audioContext = null;
+        return null;
+      }
+    }
+    if (audioContext.state === "suspended") {
+      audioContext.resume().catch(error => console.warn("Unable to resume Platform Express audio.", error));
+    }
+    return audioContext;
+  }
+
+  function applyAudioVolumes() {
+    if (!audioContext) return;
+    const now = audioContext.currentTime;
+    musicGain.gain.setTargetAtTime(audioVolumes.music / 100, now, .04);
+    trainGain.gain.setTargetAtTime(audioVolumes.train / 100, now, .04);
+    interfaceGain.gain.setTargetAtTime(audioVolumes.interface / 100, now, .04);
+  }
+
+  function saveAudioVolumes() {
+    try {
+      window.localStorage.setItem(AUDIO_SETTINGS_KEY, JSON.stringify(audioVolumes));
+    } catch (error) {
+      console.warn("Unable to save Platform Express audio settings.", error);
+    }
+  }
+
+  function setAudioVolume(group, value) {
+    if (!AUDIO_GROUPS.includes(group)) return;
+    audioVolumes[group] = Math.max(0, Math.min(100, Number(value)));
+    applyAudioVolumes();
+    saveAudioVolumes();
+  }
+
+  function playTone(frequency, duration, destination, volume, waveform = "sine", startTime) {
+    const context = ensureAudioContext();
+    if (!context || volume <= 0) return;
+    const start = startTime ?? context.currentTime;
+    const oscillator = context.createOscillator();
+    const envelope = context.createGain();
+    oscillator.type = waveform;
+    oscillator.frequency.setValueAtTime(frequency, start);
+    envelope.gain.setValueAtTime(.0001, start);
+    envelope.gain.exponentialRampToValueAtTime(Math.max(.0002, volume), start + .035);
+    envelope.gain.setTargetAtTime(.0001, start + Math.max(.04, duration - .1), .035);
+    oscillator.connect(envelope);
+    envelope.connect(destination);
+    oscillator.start(start);
+    oscillator.stop(start + duration);
+  }
+
+  function playTrainHorn() {
+    if (!audioVolumes.train) return;
+    const context = ensureAudioContext();
+    if (!context) return;
+    const start = context.currentTime;
+    playTone(110, 1.05, trainGain, .17, "sawtooth", start);
+    playTone(146.8, 1.05, trainGain, .13, "triangle", start);
+    playTone(220, .88, trainGain, .035, "sine", start + .03);
+  }
+
+  function playSignalSound(aspect) {
+    if (!audioVolumes.interface) return;
+    const context = ensureAudioContext();
+    if (!context) return;
+    const start = context.currentTime;
+    const notes = aspect === "green" ? [660, 880] : [440, 330];
+    playTone(notes[0], .12, interfaceGain, .08, "sine", start);
+    playTone(notes[1], .14, interfaceGain, .07, "sine", start + .11);
+  }
+
+  function playButtonSound() {
+    if (!audioVolumes.interface) return;
+    if (!ensureAudioContext()) return;
+    playTone(620, .055, interfaceGain, .055, "sine");
+  }
+
+  const musicNotes = [261.63, 329.63, 392, 329.63, 293.66, 349.23, 440, 349.23,
+    261.63, 329.63, 392, 523.25, 440, 392, 329.63, 293.66];
+  function scheduleMusicNote() {
+    if (!musicPlaying || !audioContext) return;
+    const now = audioContext.currentTime;
+    const note = musicNotes[musicStep % musicNotes.length];
+    playTone(note, .48, musicGain, .11, "sine", now);
+    if (musicStep % 4 === 0) playTone(note / 2, 1.65, musicGain, .075, "triangle", now);
+    musicStep++;
+    musicTimer = window.setTimeout(scheduleMusicNote, 500);
+  }
+
+  function startBackgroundMusic() {
+    if (musicPlaying || !audioVolumes.music) return;
+    if (!ensureAudioContext()) return;
+    musicPlaying = true;
+    scheduleMusicNote();
+  }
+
+  function stopBackgroundMusic() {
+    musicPlaying = false;
+    if (musicTimer !== null) window.clearTimeout(musicTimer);
+    musicTimer = null;
+  }
+
+  function updateEngineSound() {
+    if (trainVelocity > 1 && audioVolumes.train && !audioContext) ensureAudioContext();
+    if (!audioContext) return;
+    const speedRatio = trainVelocity / Math.max(1, level.train.speed);
+    engineGain.gain.setTargetAtTime(Math.min(.13, speedRatio * .13), audioContext.currentTime, .14);
+    engineOscillator.frequency.setTargetAtTime(42 + speedRatio * 36, audioContext.currentTime, .16);
+    engineHarmonic.frequency.setTargetAtTime(84 + speedRatio * 72, audioContext.currentTime, .16);
+  }
+
+  function announceStation(text) {
+    if (!audioVolumes.announcements || !window.speechSynthesis || !window.SpeechSynthesisUtterance) return;
+    const announcement = new window.SpeechSynthesisUtterance(text);
+    announcement.volume = audioVolumes.announcements / 100;
+    announcement.rate = .92;
+    announcement.pitch = .95;
+    window.speechSynthesis.speak(announcement);
+  }
+
+  function announceStationWelcome() {
+    announceStation(`Welcome to ${level.name}. ${level.train.id} service to ${level.train.destination} is arriving.`);
+  }
   let levelIndex = 0;
   let level;
   let player;
@@ -556,6 +740,7 @@
       rewardNotice = ` · +${ASSIGNMENT_REWARD} points`;
     }
     note.textContent = `${getPriorityLabel(level.train.priority)} ${level.train.id} assigned to ${platform.id} · ${platform.track} via ${trainRoute.join(" → ")}${rewardNotice}.`;
+    announceStation(`${level.train.id} service assigned to ${platform.label || platform.id}.`);
     renderScheduleBoard();
     updateScheduleTimes();
     if (levelIndex === 0 && tutorialStep === 0 && platform.id === "P2") showTutorialStep(1);
@@ -714,6 +899,7 @@
       arrivalDeadlineMs !== null && arrivalTimeToCompare > arrivalDeadlineMs) {
       levelAttempt.arrivalDeadlineMissed = true;
       applyPenalty(`Arrival deadline missed for ${currentPlatformId}`);
+      announceStation(`${level.train.id} is delayed. The arrival deadline has passed.`);
     }
 
     for (const traffic of getTrafficMotions()) {
@@ -722,6 +908,7 @@
         traffic.deadlineMs !== undefined && scheduleMs > traffic.deadlineMs) {
         levelAttempt.lateDepartureIds.add(traffic.id);
         applyPenalty(`Departure deadline missed for ${traffic.id}`);
+        announceStation(`${traffic.id} departure is delayed.`);
       }
     }
 
@@ -730,6 +917,7 @@
       completedSchedules++;
       const reward = levelAttempt.arrivalDeadlineMissed ? Math.floor(ARRIVAL_REWARD / 2) : ARRIVAL_REWARD;
       awardPoints(reward, `${level.train.id} arrived on platform ${currentPlatformId}${levelAttempt.arrivalDeadlineMissed ? " late" : ""}: +${reward} points.`);
+      announceStation(`${level.train.id} has arrived at platform ${currentPlatformId}.`);
       if (levelIndex === 0 && tutorialStep === 2) showTutorialStep(3);
     }
 
@@ -741,11 +929,13 @@
         if (late && !levelAttempt.lateDepartureIds.has(traffic.id)) {
           levelAttempt.lateDepartureIds.add(traffic.id);
           applyPenalty(`Departure deadline missed for ${traffic.id}`);
+          announceStation(`${traffic.id} departure is delayed.`);
         }
         progress.departureCompletedIds.add(traffic.id);
         completedSchedules++;
         const reward = late ? Math.floor(DEPARTURE_REWARD / 2) : DEPARTURE_REWARD;
         awardPoints(reward, `${traffic.id} departed ${late ? "late" : "on time"}: +${reward} points.`);
+        announceStation(`${traffic.id} service to ${traffic.destination} has departed.`);
       }
     }
     const allDeparturesCompleted = getTrafficServices().every(traffic => progress.departureCompletedIds.has(traffic.id));
@@ -761,6 +951,7 @@
   function finishLevel() {
     if (state === "won") return;
     state = "won";
+    announceStation(`${level.name} station objective complete.`);
     const objective = level.objective;
     const perfect = penaltyCount === levelAttempt.penaltyCountAtStart &&
       !levelAttempt.arrivalDeadlineMissed && levelAttempt.lateDepartureIds.size === 0;
@@ -1091,6 +1282,7 @@
     const occupied = isJunctionOccupied(junction);
     if (occupied) {
       signalOverrides[junction.id] = "red";
+      playSignalSound("red");
       applyPenalty(`Unsafe signal change at occupied junction ${junction.id}`, SAFETY_PENALTY_MINUTES);
       document.getElementById("dispatch-note").textContent =
         `${junction.id} stays RED: route occupied. -${MISTAKE_PENALTY_POINTS} points and +${SAFETY_PENALTY_MINUTES} station minute.`;
@@ -1098,6 +1290,7 @@
     }
     const switchLimit = level.railway.switchLimit;
     if (switchLimit && switchOperationsUsed >= switchLimit) {
+      playSignalSound("red");
       applyPenalty("Switch operation limit reached", SAFETY_PENALTY_MINUTES);
       document.getElementById("dispatch-note").textContent =
         `No switch operations remain. -${MISTAKE_PENALTY_POINTS} points and +${SAFETY_PENALTY_MINUTES} station minute.`;
@@ -1105,6 +1298,7 @@
     }
     const nextAspect = getSignalAspect(junction) === "green" ? "red" : "green";
     signalOverrides[junction.id] = nextAspect;
+    playSignalSound(nextAspect);
     switchOperationsUsed++;
     updateHud();
     handleTutorialSignal(junction.id, nextAspect);
@@ -1141,6 +1335,10 @@
   function setKey(event, pressed) {
     const key = event.key.toLowerCase();
     if (["arrowleft", "arrowright", "arrowup", " ", "a", "d", "w"].includes(key)) event.preventDefault();
+    if (key === "h") {
+      if (pressed && !keys.horn) playTrainHorn();
+      keys.horn = pressed;
+    }
     if (key === "arrowleft" || key === "a") keys.left = pressed;
     if (key === "arrowright" || key === "d") keys.right = pressed;
     if (key === "i") keys.accelerate = pressed;
@@ -1156,8 +1354,10 @@
   window.addEventListener("blur", () => {
     keys.left = keys.right = keys.jump = false;
     keys.accelerate = keys.trainBrake = false;
+    keys.horn = false;
     throttleControl.value = "0";
     brakeControl.value = "0";
+    if (audioContext) engineGain.gain.setTargetAtTime(0, audioContext.currentTime, .08);
   });
   throttleControl.addEventListener("input", () => {
     updateDriveDisplay();
@@ -1165,10 +1365,17 @@
   });
   brakeControl.addEventListener("input", updateDriveDisplay);
   restartButton.addEventListener("click", () => startLevel(levelIndex));
-  levelButtons.forEach(button => button.addEventListener("click", () => startLevel(Number(button.dataset.level))));
+  levelButtons.forEach(button => button.addEventListener("click", () => {
+    startLevel(Number(button.dataset.level));
+    announceStationWelcome();
+  }));
+  document.getElementById("horn-button").addEventListener("click", playTrainHorn);
   document.getElementById("skip-tutorial").addEventListener("click", dismissTutorial);
 
   document.getElementById("play-game").addEventListener("click", () => {
+    ensureAudioContext();
+    startBackgroundMusic();
+    announceStationWelcome();
     document.body.classList.remove("menu-open");
     mainMenu.classList.add("is-leaving");
     window.setTimeout(() => mainMenu.classList.add("is-hidden"), 560);
@@ -1179,6 +1386,8 @@
     keys.accelerate = keys.trainBrake = false;
     throttleControl.value = "0";
     brakeControl.value = "0";
+    stopBackgroundMusic();
+    if (audioContext) engineGain.gain.setTargetAtTime(0, audioContext.currentTime, .08);
     document.body.classList.add("menu-open");
     mainMenu.classList.remove("is-hidden");
     requestAnimationFrame(() => mainMenu.classList.remove("is-leaving"));
@@ -1199,7 +1408,13 @@
       title: "A few preferences",
       content: `<div class="settings-list">
         <label class="setting-row"><span><strong>Animated scenery</strong><small>Train, drifting clouds, and twinkling sky</small></span><input id="motion-setting" type="checkbox" checked></label>
-        <p>Keyboard and touch controls are both ready to use. Your station progress stays right where you left it when you return to the menu.</p>
+        <div class="audio-settings" aria-label="Sound volume controls">
+          <label class="audio-setting"><span><strong>Background music</strong><output id="music-volume-value">${audioVolumes.music}%</output></span><input data-audio-volume="music" type="range" min="0" max="100" value="${audioVolumes.music}" aria-label="Background music volume"></label>
+          <label class="audio-setting"><span><strong>Train sounds</strong><output id="train-volume-value">${audioVolumes.train}%</output></span><input data-audio-volume="train" type="range" min="0" max="100" value="${audioVolumes.train}" aria-label="Train sound volume"></label>
+          <label class="audio-setting"><span><strong>Station announcements</strong><output id="announcements-volume-value">${audioVolumes.announcements}%</output></span><input data-audio-volume="announcements" type="range" min="0" max="100" value="${audioVolumes.announcements}" aria-label="Announcement volume"></label>
+          <label class="audio-setting"><span><strong>Signals &amp; buttons</strong><output id="interface-volume-value">${audioVolumes.interface}%</output></span><input data-audio-volume="interface" type="range" min="0" max="100" value="${audioVolumes.interface}" aria-label="Signal and button sound volume"></label>
+        </div>
+        <p>Volume settings are saved on this device. Press H or tap the horn button while driving.</p>
       </div>`
     },
     credits: {
@@ -1221,12 +1436,28 @@
           document.body.classList.toggle("motion-off", !motionSetting.checked);
         });
       }
+      document.querySelectorAll("[data-audio-volume]").forEach(input => {
+        input.addEventListener("input", () => {
+          const group = input.dataset.audioVolume;
+          setAudioVolume(group, input.value);
+          document.getElementById(`${group}-volume-value`).textContent = `${input.value}%`;
+          if (group === "music" && Number(input.value) > 0 && !document.body.classList.contains("menu-open")) {
+            startBackgroundMusic();
+          }
+        });
+      });
     });
   });
 
   document.getElementById("dialog-close").addEventListener("click", () => menuDialog.close());
   menuDialog.addEventListener("click", event => {
     if (event.target === menuDialog) menuDialog.close();
+  });
+
+  document.addEventListener("click", event => {
+    const button = event.target.closest?.("button");
+    if (!button || button.id === "horn-button" || button.matches("[data-control]")) return;
+    playButtonSound();
   });
 
   touchButtons.forEach(button => {
@@ -1255,6 +1486,7 @@
     gameElapsedMs += dt * 16.67;
     if (state !== "playing") return;
     updateTrain(dt);
+    updateEngineSound();
     updateDriveDisplay();
     updateHud();
     const previousBottom = player.y + PLAYER_H;
