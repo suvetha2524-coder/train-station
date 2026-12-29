@@ -21,6 +21,10 @@ body {
 }
 
 button { font: inherit; }
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
+  outline: 3px solid #68bfa6;
+  outline-offset: 3px;
+}
 
 .game-shell {
   width: min(100% - 40px, 1000px);
@@ -47,6 +51,7 @@ button { font: inherit; }
   border-radius: 16px;
   background: white;
   box-shadow: 0 18px 50px #19344a0d, 0 2px 6px #19344a08;
+  animation: station-card-arrive .55s cubic-bezier(.2, .75, .25, 1) both;
 }
 
 .game-heading { justify-content: space-between; padding: 22px 26px 17px; }
@@ -99,10 +104,10 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
   background: white;
   color: #80909b;
   cursor: pointer;
-  transition: background .15s, color .15s, border-color .15s;
+  transition: background .15s, color .15s, border-color .15s, transform .15s, box-shadow .15s;
 }
 .level-button { font-family: "DM Mono", monospace; font-size: 11px; }
-.level-button:hover, .restart-button:hover, .pause-button:hover { border-color: #9ed7ca; color: #258d79; }
+.level-button:hover, .restart-button:hover, .pause-button:hover { transform: translateY(-1px); border-color: #9ed7ca; color: #258d79; box-shadow: 0 3px 9px #327c6815; }
 .level-button.active { border-color: #36a98f; background: #36a98f; color: white; }
 .level-button:disabled { cursor: not-allowed; opacity: .48; }
 .level-button.is-complete:not(.active) { border-color: #a7d6c9; color: #328d77; }
@@ -115,7 +120,7 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
 
 .game-state-overlay { position: absolute; z-index: 12; inset: 0; display: grid; place-items: center; padding: 24px; background: #102a43d9; backdrop-filter: blur(5px); }
 .game-state-overlay[hidden], .state-button[hidden] { display: none; }
-.game-state-panel { width: min(100%, 430px); padding: clamp(22px, 5vw, 36px); border: 1px solid #ffffff55; border-radius: 17px; background: linear-gradient(145deg, #fffdf6, #f3f7f4); box-shadow: 0 22px 65px #071a2b66; text-align: center; }
+.game-state-panel { width: min(100%, 430px); padding: clamp(22px, 5vw, 36px); border: 1px solid #ffffff55; border-radius: 17px; background: linear-gradient(145deg, #fffdf6, #f3f7f4); box-shadow: 0 22px 65px #071a2b66; text-align: center; animation: state-panel-arrive .28s cubic-bezier(.2, .75, .25, 1) both; }
 .game-state-panel .eyebrow { color: #668f83; }
 .game-state-panel h2 { margin: 8px 0; color: #193b50; font-size: clamp(25px, 5vw, 35px); letter-spacing: -.05em; }
 .game-state-panel > p:not(.eyebrow) { margin: 7px auto; color: #637985; font-size: 13px; line-height: 1.55; }
@@ -169,7 +174,7 @@ footer span { color: #efb246; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; }
+  *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
 
 .dispatch-card {
@@ -380,6 +385,8 @@ body.motion-off .menu-sky::after, body.motion-off .menu-cloud, body.motion-off .
 @keyframes train-arrive { 0%, 15% { transform: translateX(28vw); } 40%, 76% { transform: translateX(0); } 94%, 100% { transform: translateX(-55vw); } }
 @keyframes smoke-rise { 0% { transform: translate(0,0) scale(.5); opacity: 0; } 20% { opacity: .65; } 100% { transform: translate(-15px,-60px) scale(1.8); opacity: 0; } }
 @keyframes pulse { 50% { opacity: .5; box-shadow: 0 0 3px #8ad2a7; } }
+@keyframes station-card-arrive { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes state-panel-arrive { from { opacity: 0; transform: translateY(7px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 
 @media (max-width: 700px) {
   .main-menu { min-height: 520px; }

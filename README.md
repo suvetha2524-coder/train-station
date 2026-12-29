@@ -18,6 +18,8 @@ Pause and resume from the toolbar or with **P** / **Escape**; paused stations fr
 
 Each station also has a distinct train livery and service ID. Drive the arriving train with acceleration and braking, follow its assigned route, and stop at the platform. Automatic braking assistance helps prevent overshooting; red signals and occupied blocks always hold the train.
 
+Moving trains leave softly fading smoke particles, route signals pulse with a red or green glow, and locomotive headlights have a subtle warm shimmer. Station panels and result cards use restrained entrance transitions; system reduced-motion preferences disable those effects.
+
 The canvas includes station-specific platform layouts, parallel tracks, connected junctions, clickable red/green route signals, and block occupancy. Projected occupied-block and train-clearance checks stop unsafe movement before collision. Each new safety hold displays a warning and adds a one-station-minute schedule penalty.
 
 The live service board shows train IDs, destinations, priority, and estimated arrival/departure times. Status and countdowns refresh during play, including arrival delays, departure deadlines, and platform conflicts with the blocking train IDs and estimated clearance. Assign the arriving service to a clear platform from the board; platform routes are calculated through connected junctions, occupied choices are disabled, and route-block checks hold trains safely at red signals when needed.

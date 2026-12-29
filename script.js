@@ -63,6 +63,9 @@
   const MAX_ATTEMPT_PENALTIES = 5;
   const CLOCK_START_MINUTES = 8 * 60 + 40;
   const GAME_MINUTE_MS = 5000;
+  const prefersReducedMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    : false;
   const levels = [
     {
       name: "The City Platform",
@@ -431,6 +434,8 @@
   let jumpQueued = false;
   let signalOverrides = {};
   let signalHitAreas = [];
+  let smokeParticles = [];
+  let smokeEmissionMs = 0;
   let lastPenaltyReason = "";
   let lastTime = 0;
   let elapsed = 0;
@@ -568,6 +573,8 @@
     lastHudSecond = -1;
     signalOverrides = {};
     signalHitAreas = [];
+    smokeParticles = [];
+    smokeEmissionMs = 0;
     lastPenaltyReason = "";
     switchOperationsUsed = 0;
     safetyIncidentCount = 0;
@@ -1623,6 +1630,7 @@
     if (document.body.classList.contains("menu-open") || state !== "playing") return;
     gameElapsedMs += dt * 16.67;
     updateTrain(dt);
+    updateSmokeParticles(dt * 16.67);
     updateEngineSound();
     updateDriveDisplay();
     updateHud();
@@ -1691,6 +1699,75 @@
     }
 
     cameraX = Math.max(0, Math.min(level.width - WIDTH, player.x - WIDTH * 0.38));
+  }
+
+  function updateSmokeParticles(deltaMs) {
+    const deltaSeconds = Math.min(50, Math.max(0, deltaMs)) / 1000;
+    for (let i = smokeParticles.length - 1; i >= 0; i--) {
+      const particle = smokeParticles[i];
+      particle.life -= deltaSeconds;
+      particle.x += particle.vx * deltaSeconds;
+      particle.y += particle.vy * deltaSeconds;
+      particle.vy -= 7 * deltaSeconds;
+      if (particle.life <= 0) smokeParticles.splice(i, 1);
+    }
+
+    const effectsDisabled = prefersReducedMotion || document.body.classList.contains("motion-off");
+    const sources = [];
+    if (!effectsDisabled && !trainArrived && trainVelocity > 45) {
+      const facingLeft = level.train.direction < 0;
+      sources.push({
+        x: trainPosition + (facingLeft ? TRAIN_WIDTH * .76 : TRAIN_WIDTH * .24),
+        y: getTrainTrackY(trainPosition) - 124,
+        direction: level.train.direction
+      });
+    }
+    if (!effectsDisabled) {
+      for (const traffic of getTrafficMotions()) {
+        if (!traffic.active || traffic.parked) continue;
+        const trackY = getRouteTrackY(traffic.x, traffic.width, traffic.route, traffic.direction, traffic.junctions);
+        sources.push({ x: traffic.x + traffic.width * .55, y: trackY - 72, direction: traffic.direction });
+      }
+    }
+
+    if (sources.length) {
+      smokeEmissionMs += deltaMs;
+      while (smokeEmissionMs >= 75) {
+        for (const source of sources) {
+          if (smokeParticles.length >= 110) break;
+          const life = .75 + Math.random() * .55;
+          smokeParticles.push({
+            x: source.x + (Math.random() - .5) * 9,
+            y: source.y + (Math.random() - .5) * 5,
+            vx: -source.direction * (10 + Math.random() * 18) + (Math.random() - .5) * 9,
+            vy: -(12 + Math.random() * 22),
+            size: 3 + Math.random() * 4,
+            alpha: .2 + Math.random() * .15,
+            life,
+            maxLife: life
+          });
+        }
+        smokeEmissionMs -= 75;
+      }
+    } else {
+      smokeEmissionMs = 0;
+    }
+  }
+
+  function drawSmokeParticles() {
+    if (!smokeParticles.length) return;
+    ctx.save();
+    ctx.shadowColor = "#dce7e8";
+    ctx.shadowBlur = 7;
+    for (const particle of smokeParticles) {
+      const lifeRatio = particle.life / particle.maxLife;
+      ctx.globalAlpha = particle.alpha * lifeRatio;
+      ctx.fillStyle = "#dce7e8";
+      ctx.beginPath();
+      ctx.arc(particle.x, particle.y, particle.size * (1.15 - lifeRatio * .25), 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
   }
 
   function roundedRect(x, y, width, height, radius, color) {
@@ -2285,25 +2362,36 @@
 
   function drawSignals() {
     signalHitAreas = [];
+    const reducedMotion = prefersReducedMotion || document.body.classList.contains("motion-off");
     for (const junction of level.railway.junctions) {
       const signalX = junction.x - level.train.direction * 10;
       const aspect = getSignalAspect(junction);
       const blocked = aspect === "red";
+      const phase = reducedMotion ? .5 : .5 + .5 * Math.sin(elapsed / (blocked ? 310 : 620) + junction.x * .025);
+      const pulse = blocked ? .66 + phase * .34 : .72 + phase * .28;
       for (const trackId of [junction.from, junction.to]) {
         const track = level.railway.tracks.find(item => item.id === trackId);
         const green = !blocked;
         const activeColor = green ? "#72e0a0" : "#ff746e";
         const top = track.y - 38;
         signalHitAreas.push({ junctionId: junction.id, x: signalX - 10, y: top - 4, width: 30, height: 45 });
-        const glow = ctx.createRadialGradient(signalX + 5, top + 12, 1, signalX + 5, top + 12, 22);
-        glow.addColorStop(0, green ? "#72e0a088" : "#ff746e88");
-        glow.addColorStop(1, "#00000000");
+        const glowRadius = green ? 37 : 33;
+        const glow = ctx.createRadialGradient(signalX + 5, top + 12, 1, signalX + 5, top + 12, glowRadius);
+        glow.addColorStop(0, green ? `rgba(114, 224, 160, ${.34 * pulse})` : `rgba(255, 116, 110, ${.4 * pulse})`);
+        glow.addColorStop(.42, green ? `rgba(114, 224, 160, ${.14 * pulse})` : `rgba(255, 116, 110, ${.19 * pulse})`);
+        glow.addColorStop(1, "rgba(0, 0, 0, 0)");
         ctx.fillStyle = glow;
-        ctx.fillRect(signalX - 18, top - 8, 46, 48);
+        ctx.fillRect(signalX - glowRadius, top - glowRadius + 10, glowRadius * 2, glowRadius * 2);
         roundedRect(signalX, top + 20, 9, track.y - top - 20, 2, "#45515a");
         roundedRect(signalX - 6, top, 21, 38, 5, "#303b45");
-        roundedRect(signalX - 3, top + 3, 15, 13, 4, blocked ? activeColor : "#59494a");
-        roundedRect(signalX - 3, top + 21, 15, 13, 4, green ? activeColor : "#50484b");
+        ctx.save();
+        ctx.shadowColor = activeColor;
+        ctx.shadowBlur = (green ? 13 : 17) * pulse;
+        if (blocked) roundedRect(signalX - 3, top + 3, 15, 13, 4, activeColor);
+        else roundedRect(signalX - 3, top + 3, 15, 13, 4, "#59494a");
+        if (green) roundedRect(signalX - 3, top + 21, 15, 13, 4, activeColor);
+        else roundedRect(signalX - 3, top + 21, 15, 13, 4, "#50484b");
+        ctx.restore();
         ctx.fillStyle = "#ffffffa8";
         ctx.fillRect(signalX, top + 5, 2, 6);
         ctx.fillRect(signalX, top + 23, 2, 6);
@@ -2436,11 +2524,13 @@
     ctx.fillText(train.style === "moonlight" ? "NIGHT LIMITED" : train.style === "harbor" ? "COASTAL EXPRESS" : "CITY LOCAL", x + 164, y + 29);
     ctx.textAlign = "start";
 
-    const lampGlow = ctx.createRadialGradient(front, y + 78, 1, front, y + 78, 42);
-    lampGlow.addColorStop(0, "#ffe9ad88");
+    const lampPulse = prefersReducedMotion ? 1 : .9 + .1 * Math.sin(elapsed / 380);
+    const lampGlow = ctx.createRadialGradient(front, y + 78, 1, front, y + 78, 48);
+    lampGlow.addColorStop(0, `rgba(255, 233, 173, ${.65 * lampPulse})`);
+    lampGlow.addColorStop(.38, `rgba(255, 220, 145, ${.26 * lampPulse})`);
     lampGlow.addColorStop(1, "#ffe9ad00");
     ctx.fillStyle = lampGlow;
-    ctx.fillRect(front - 42, y + 36, 84, 84);
+    ctx.fillRect(front - 48, y + 30, 96, 96);
     roundedRect(front - 5, y + 68, 10, 10, 4, "#fff3c9");
     const brakeColor = motion.braking > .05 ? "#ff655d" : "#8e433e";
     roundedRect(leftFacing ? x + TRAIN_WIDTH - 12 : x + 2, y + 91, 8, 10, 3, brakeColor);
@@ -2454,18 +2544,6 @@
     ctx.fillText(`${leftFacing ? "←" : "→"}  ${Math.round(motion.speed)} KM/H   ·   ${status}`, x + TRAIN_WIDTH / 2, y - 21);
     ctx.textAlign = "start";
 
-    const puffAmount = motion.braking > .05 ? motion.braking : Math.max(0, 1 - motion.secondsAfterStop * 1.8);
-    if (puffAmount > .02) {
-      for (let i = 0; i < 3; i++) {
-        const drift = ((elapsed / 45 + i * 13) % 28) - 14;
-        ctx.globalAlpha = puffAmount * (.23 + i * .08);
-        ctx.fillStyle = "#e9e5d8";
-        ctx.beginPath();
-        ctx.arc(front + drift, y + 118 - Math.abs(drift) * 1.4, 5 + i * 2, 0, Math.PI * 2);
-        ctx.fill();
-      }
-      ctx.globalAlpha = 1;
-    }
   }
 
   function drawTrafficTrain(traffic) {
@@ -2583,6 +2661,7 @@
     drawStation();
     for (const traffic of getTrafficMotions()) drawTrafficTrain(traffic);
     drawTrain();
+    drawSmokeParticles();
     drawTickets();
     drawPlayer();
     ctx.restore();
