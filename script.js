@@ -403,6 +403,7 @@
   let levelIndex = 0;
   let level;
   let player;
+  let playerSurfaces = [];
   let tickets;
   let trainRoute = [];
   let currentPlatformId = "";
@@ -440,9 +441,16 @@
   let smokeEmissionMs = 0;
   let lastPenaltyReason = "";
   let lastTime = 0;
+  let framePending = false;
   let elapsed = 0;
   let lastScheduleMinute = -1;
   let lastScheduleRefreshMs = -Infinity;
+  const canvasGradientCache = new Map();
+
+  function getCanvasGradient(key, createGradient) {
+    if (!canvasGradientCache.has(key)) canvasGradientCache.set(key, createGradient());
+    return canvasGradientCache.get(key);
+  }
 
   function setStateAction(button, label, action, hidden = false) {
     button.textContent = label;
@@ -522,6 +530,7 @@
     lastTime = 0;
     renderGameStateOverlay();
     startBackgroundMusic();
+    scheduleFrame();
   }
 
   function togglePause() {
@@ -693,6 +702,7 @@
     lastScheduleMinute = -1;
     lastScheduleRefreshMs = -Infinity;
     player = { x: 52, y: FLOOR - PLAYER_H, vx: 0, vy: 0, grounded: true, facing: 1 };
+    playerSurfaces = [{ x: 0, y: FLOOR, w: level.width }, ...level.platforms];
     tickets = level.tickets.map(([x, y]) => ({ x, y, collected: false }));
     cameraX = 0;
     state = "playing";
@@ -712,6 +722,7 @@
     initializeTutorial();
     renderGameStateOverlay();
     if (!document.body.classList.contains("menu-open")) startBackgroundMusic();
+    scheduleFrame();
   }
 
   function updateLevelPicker() {
@@ -794,8 +805,9 @@
 
   function renderScheduleBoard() {
     const trafficServices = getTrafficServices();
+    const occupiedRailBlocks = getOccupiedRailBlocks();
     const platforms = level.railway.platforms.map(platform => {
-      const conflicts = getPlatformConflictInfo(platform);
+      const conflicts = getPlatformConflictInfo(platform, occupiedRailBlocks);
       const available = conflicts.length === 0;
       const selected = platform.id === currentPlatformId;
       const conflictIds = conflicts.map(conflict => conflict.id).join("+");
@@ -904,9 +916,10 @@
       status.classList.toggle("is-holding", late || departureAtRisk);
     }
 
+    const occupiedRailBlocks = getOccupiedRailBlocks();
     const platformState = document.getElementById("platform-state");
     const assigned = level.railway.platforms.find(platform => platform.id === currentPlatformId);
-    const platformConflicts = getPlatformConflictInfo(assigned);
+    const platformConflicts = getPlatformConflictInfo(assigned, occupiedRailBlocks);
     const available = platformConflicts.length === 0;
     if (available) {
       platformState.textContent = `${assigned.track} clear · route assigned`;
@@ -920,7 +933,7 @@
     const select = document.getElementById("platform-select");
     for (const option of select.options) {
       const platform = level.railway.platforms.find(item => item.id === option.dataset.platform);
-      const conflicts = getPlatformConflictInfo(platform);
+      const conflicts = getPlatformConflictInfo(platform, occupiedRailBlocks);
       const platformAvailable = conflicts.length === 0;
       option.disabled = !platformAvailable && platform.id !== currentPlatformId;
       const conflictNames = conflicts.map(conflict => conflict.id).join("+");
@@ -1289,10 +1302,12 @@
         : trainVelocity > 1
           ? trainBrakeVisual > .1 ? "BRAKING" : "IN MOTION"
           : "AWAITING DRIVER";
-    driveSpeed.textContent = String(Math.round(motion.speed));
-    driveStatus.textContent = status;
-    driveDistance.textContent = trainArrived ? "0 m" : `${Math.ceil(getDistanceToStop())} m`;
-    hudTrainStatus.textContent = status;
+    const speedText = String(Math.round(motion.speed));
+    const distanceText = trainArrived ? "0 m" : `${Math.ceil(getDistanceToStop())} m`;
+    if (driveSpeed.textContent !== speedText) driveSpeed.textContent = speedText;
+    if (driveStatus.textContent !== status) driveStatus.textContent = status;
+    if (driveDistance.textContent !== distanceText) driveDistance.textContent = distanceText;
+    if (hudTrainStatus.textContent !== status) hudTrainStatus.textContent = status;
   }
 
   function getRouteJunctions(route) {
@@ -1372,14 +1387,13 @@
     return blocks;
   }
 
-  function getPlatformConflictInfo(platform) {
+  function getPlatformConflictInfo(platform, occupied = getOccupiedRailBlocks()) {
     const stopLeft = level.train.direction > 0 ? platform.stopX - TRAIN_WIDTH : platform.stopX;
     const platformBlocks = new Set(blocksForSegment({
       track: platform.track,
       start: stopLeft,
       end: stopLeft + TRAIN_WIDTH
     }));
-    const occupied = getOccupiedRailBlocks();
     const conflicts = new Map();
     for (const block of platformBlocks) {
       const trainId = occupied.get(block);
@@ -1457,8 +1471,7 @@
     return null;
   }
 
-  function isJunctionOccupied(junction) {
-    const occupied = getOccupiedRailBlocks();
+  function isJunctionOccupied(junction, occupied = getOccupiedRailBlocks()) {
     const blockLength = level.railway.blockLength;
     const centerBlock = Math.floor(junction.x / blockLength);
     for (const track of [junction.from, junction.to]) {
@@ -1469,8 +1482,8 @@
     return false;
   }
 
-  function getSignalAspect(junction) {
-    if (isJunctionOccupied(junction)) return "red";
+  function getSignalAspect(junction, occupied = getOccupiedRailBlocks()) {
+    if (isJunctionOccupied(junction, occupied)) return "red";
     return signalOverrides[junction.id] || "green";
   }
 
@@ -1663,6 +1676,7 @@
     document.body.classList.remove("menu-open");
     mainMenu.classList.add("is-leaving");
     window.setTimeout(() => mainMenu.classList.add("is-hidden"), 560);
+    scheduleFrame();
   });
 
   document.getElementById("back-menu").addEventListener("click", returnToMainMenu);
@@ -1760,7 +1774,9 @@
     updateSmokeParticles(dt * 16.67);
     updateEngineSound();
     updateDriveDisplay();
-    updateHud();
+    if (Math.floor((gameElapsedMs + safetyPenaltyMinutes * GAME_MINUTE_MS) / 1000) !== lastHudSecond) {
+      updateHud();
+    }
     const previousBottom = player.y + PLAYER_H;
     const move = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     player.vx = move * 3.3;
@@ -1775,8 +1791,7 @@
     player.y += player.vy * dt;
     player.grounded = false;
 
-    const surfaces = [{ x: 0, y: FLOOR, w: level.width }, ...level.platforms];
-    for (const platform of surfaces) {
+    for (const platform of playerSurfaces) {
       const overlapsX = player.x + PLAYER_W > platform.x && player.x < platform.x + platform.w;
       const crossedTop = previousBottom <= platform.y && player.y + PLAYER_H >= platform.y;
       if (player.vy >= 0 && overlapsX && crossedTop) {
@@ -1906,9 +1921,12 @@
 
   function drawBackground() {
     const night = levelIndex === 2;
-    const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
-    sky.addColorStop(0, level.sky);
-    sky.addColorStop(1, levelIndex === 0 ? "#f5e6bf" : levelIndex === 1 ? "#b9dbe0" : "#63749a");
+    const sky = getCanvasGradient(`sky-${levelIndex}`, () => {
+      const gradient = ctx.createLinearGradient(0, 0, 0, HEIGHT);
+      gradient.addColorStop(0, level.sky);
+      gradient.addColorStop(1, levelIndex === 0 ? "#f5e6bf" : levelIndex === 1 ? "#b9dbe0" : "#63749a");
+      return gradient;
+    });
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -1937,9 +1955,12 @@
         ctx.fill();
       }
       ctx.globalAlpha = 1;
-      const moonGlow = ctx.createRadialGradient(790, 92, 12, 790, 92, 100);
-      moonGlow.addColorStop(0, "#fff1bd38");
-      moonGlow.addColorStop(1, "#fff1bd00");
+      const moonGlow = getCanvasGradient("moon-glow", () => {
+        const gradient = ctx.createRadialGradient(790, 92, 12, 790, 92, 100);
+        gradient.addColorStop(0, "#fff1bd38");
+        gradient.addColorStop(1, "#fff1bd00");
+        return gradient;
+      });
       ctx.fillStyle = moonGlow;
       ctx.fillRect(680, 0, 220, 210);
       ctx.fillStyle = "#fff1bd";
@@ -1987,9 +2008,12 @@
         ctx.globalAlpha = 1;
       }
     } else {
-      const water = ctx.createLinearGradient(0, 285, 0, HEIGHT);
-      water.addColorStop(0, "#6eabb7");
-      water.addColorStop(1, "#356d83");
+      const water = getCanvasGradient("harbor-water", () => {
+        const gradient = ctx.createLinearGradient(0, 285, 0, HEIGHT);
+        gradient.addColorStop(0, "#6eabb7");
+        gradient.addColorStop(1, "#356d83");
+        return gradient;
+      });
       ctx.fillStyle = water;
       ctx.fillRect(0, 285, WIDTH, HEIGHT - 285);
       ctx.fillStyle = "#9abeb3";
@@ -2189,10 +2213,13 @@
         ctx.fillRect(x + 1, track.y - 8, 2, 16);
       }
       for (const railY of [track.y - 5, track.y + 3]) {
-        const rail = ctx.createLinearGradient(0, railY, 0, railY + 5);
-        rail.addColorStop(0, railColors[0]);
-        rail.addColorStop(.45, railColors[1]);
-        rail.addColorStop(1, railColors[2]);
+        const rail = getCanvasGradient(`rail-${levelIndex}-${track.id}-${railY}`, () => {
+          const gradient = ctx.createLinearGradient(0, railY, 0, railY + 5);
+          gradient.addColorStop(0, railColors[0]);
+          gradient.addColorStop(.45, railColors[1]);
+          gradient.addColorStop(1, railColors[2]);
+          return gradient;
+        });
         ctx.fillStyle = rail;
         ctx.fillRect(0, railY, level.width, 5);
         ctx.fillStyle = "#ffffff70";
@@ -2490,9 +2517,10 @@
   function drawSignals() {
     signalHitAreas = [];
     const reducedMotion = prefersReducedMotion || document.body.classList.contains("motion-off");
+    const occupiedRailBlocks = getOccupiedRailBlocks();
     for (const junction of level.railway.junctions) {
       const signalX = junction.x - level.train.direction * 10;
-      const aspect = getSignalAspect(junction);
+      const aspect = getSignalAspect(junction, occupiedRailBlocks);
       const blocked = aspect === "red";
       const phase = reducedMotion ? .5 : .5 + .5 * Math.sin(elapsed / (blocked ? 310 : 620) + junction.x * .025);
       const pulse = blocked ? .66 + phase * .34 : .72 + phase * .28;
@@ -2802,11 +2830,22 @@
     ctx.restore();
   }
 
+  function scheduleFrame() {
+    if (framePending) return;
+    framePending = true;
+    requestAnimationFrame(frame);
+  }
+
   function frame(time) {
+    framePending = false;
+    if (document.body.classList.contains("menu-open") || state !== "playing") {
+      lastTime = 0;
+      return;
+    }
     const frameDeltaMs = lastTime ? Math.max(0, time - lastTime) : 0;
     const dt = Math.min(2, frameDeltaMs / 16.67);
     lastTime = time;
-    if (state === "playing" && !document.body.classList.contains("menu-open")) {
+    if (!prefersReducedMotion && !document.body.classList.contains("motion-off")) {
       elapsed += Math.min(frameDeltaMs, 33.34);
     }
     update(dt);
@@ -2815,9 +2854,8 @@
     if (Math.floor(scheduleMs / GAME_MINUTE_MS) !== lastScheduleMinute ||
       scheduleMs - lastScheduleRefreshMs >= 250) updateScheduleTimes();
     draw();
-    requestAnimationFrame(frame);
+    scheduleFrame();
   }
 
   startLevel(0);
-  requestAnimationFrame(frame);
 })();

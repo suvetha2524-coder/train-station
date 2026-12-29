@@ -30,6 +30,8 @@ The live HUD tracks score, elapsed time, train status, completed arrivals/depart
 
 Open `index.html` in a modern browser. For local development, you can also serve this folder with any static web server.
 
+To publish on GitHub Pages, set **Settings → Pages** to deploy from your chosen branch and the repository root. The game uses relative asset paths and requires no build step; Google Fonts are optional and fall back to local sans-serif/monospace fonts when unavailable.
+
 ## Project structure
 
 ```text
