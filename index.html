@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#102a43">
+    <title>Platform Express — A Tiny Station Adventure</title>
+    <link rel="stylesheet" href="style.css">
+    <script src="script.js" defer></script>
+  </head>
+  <body>
+    <main class="game-shell">
+      <header class="topbar">
+        <a class="brand" href="#" aria-label="Platform Express home">
+          <span class="brand-mark" aria-hidden="true">↗</span>
+          <span>PLATFORM <strong>EXPRESS</strong></span>
+        </a>
+        <p class="top-note">A tiny station adventure</p>
+      </header>
+
+      <section class="game-card" aria-label="Train station game">
+        <div class="game-heading">
+          <div>
+            <p class="eyebrow">YOUR NEXT ADVENTURE</p>
+            <h1 id="level-title">The City Platform</h1>
+          </div>
+          <div class="ticket-counter" aria-live="polite">
+            <span class="ticket-icon" aria-hidden="true">✦</span>
+            <span id="ticket-count">0 / 0</span>
+            <span class="ticket-label">tickets</span>
+          </div>
+        </div>
+
+        <div class="canvas-wrap">
+          <canvas id="game" width="960" height="540" aria-label="Platform game. Collect tickets and board the train.">
+            Your browser does not support HTML canvas.
+          </canvas>
+          <div class="canvas-hint" id="game-message" aria-live="polite">Collect every ticket, then hop aboard!</div>
+        </div>
+
+        <div class="game-toolbar">
+          <nav class="level-picker" aria-label="Choose a level">
+            <span class="toolbar-label">STATIONS</span>
+            <button class="level-button active" data-level="0" type="button" aria-pressed="true">01</button>
+            <button class="level-button" data-level="1" type="button" aria-pressed="false">02</button>
+            <button class="level-button" data-level="2" type="button" aria-pressed="false">03</button>
+          </nav>
+          <button class="restart-button" id="restart" type="button" aria-label="Restart level">↻ <span>Restart</span></button>
+        </div>
+
+        <div class="controls" aria-label="Game controls">
+          <div class="control-instructions">
+            <span class="key-group"><kbd>←</kbd><kbd>→</kbd> or <kbd>A</kbd><kbd>D</kbd> <span>Move</span></span>
+            <span class="key-group"><kbd>SPACE</kbd> / <kbd>↑</kbd> <span>Jump</span></span>
+          </div>
+          <div class="touch-controls" aria-label="Touch controls">
+            <button type="button" data-control="left" aria-label="Move left">←</button>
+            <button type="button" data-control="right" aria-label="Move right">→</button>
+            <button type="button" data-control="jump" aria-label="Jump">↑</button>
+          </div>
+          <p class="control-tip">Find all the shiny tickets to unlock your train.</p>
+        </div>
+      </section>
+
+      <footer>Take it easy. The train can wait. <span aria-hidden="true">✦</span></footer>
+    </main>
+  </body>
+</html>
