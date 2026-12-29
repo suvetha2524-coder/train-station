@@ -21,6 +21,8 @@
   const PLAYER_H = 42;
   const GRAVITY = 0.62;
   const JUMP_SPEED = -12.4;
+  const TRAIN_WIDTH = 340;
+  const TRAIN_APPROACH_DISTANCE = 470;
   const levels = [
     {
       name: "The City Platform",
@@ -28,6 +30,7 @@
       accent: "#48b49a",
       width: 1420,
       trainX: 1190,
+      train: { id: "PE-104", direction: -1, speed: 360, maxKmh: 118, body: "#d96f58", roof: "#f0c385", stripe: "#f2c875", window: "#b9e2dd", trim: "#314e60", style: "city" },
       platforms: [{ x: 230, y: 380, w: 145 }, { x: 465, y: 330, w: 155 }, { x: 720, y: 385, w: 145 }, { x: 935, y: 330, w: 145 }],
       tickets: [[175, 415], [287, 342], [535, 292], [790, 347], [1000, 292], [1130, 415]]
     },
@@ -37,6 +40,7 @@
       accent: "#5c9fc0",
       width: 1540,
       trainX: 1310,
+      train: { id: "BAY-208", direction: 1, speed: 300, maxKmh: 96, body: "#328ba6", roof: "#d3e6d9", stripe: "#f1c276", window: "#b8e4e6", trim: "#254f64", style: "harbor" },
       platforms: [{ x: 175, y: 365, w: 130 }, { x: 390, y: 315, w: 125 }, { x: 610, y: 365, w: 155 }, { x: 865, y: 305, w: 145 }, { x: 1090, y: 360, w: 130 }],
       tickets: [[120, 415], [230, 327], [435, 277], [680, 327], [925, 267], [1150, 322], [1250, 415]]
     },
@@ -46,6 +50,7 @@
       accent: "#d48fda",
       width: 1660,
       trainX: 1430,
+      train: { id: "NL-303", direction: -1, speed: 410, maxKmh: 132, body: "#7564a7", roof: "#d3b8df", stripe: "#f0cf87", window: "#d7e4f0", trim: "#3d4165", style: "moonlight" },
       platforms: [{ x: 200, y: 370, w: 135 }, { x: 420, y: 310, w: 130 }, { x: 645, y: 355, w: 140 }, { x: 875, y: 295, w: 130 }, { x: 1095, y: 350, w: 145 }, { x: 1300, y: 315, w: 110 }],
       tickets: [[135, 415], [260, 332], [465, 272], [700, 317], [925, 257], [1150, 312], [1350, 277], [1390, 415]]
     }
@@ -61,10 +66,12 @@
   let jumpQueued = false;
   let lastTime = 0;
   let elapsed = 0;
+  let levelStartedAt = 0;
 
   function startLevel(index) {
     levelIndex = index;
     level = levels[index];
+    levelStartedAt = elapsed;
     player = { x: 52, y: FLOOR - PLAYER_H, vx: 0, vy: 0, grounded: true, facing: 1 };
     tickets = level.tickets.map(([x, y]) => ({ x, y, collected: false }));
     cameraX = 0;
@@ -81,6 +88,26 @@
   function updateCounter() {
     const collected = tickets.filter(ticket => ticket.collected).length;
     ticketCount.textContent = `${collected} / ${tickets.length}`;
+  }
+
+  function getTrainMotion() {
+    const train = level.train;
+    const duration = TRAIN_APPROACH_DISTANCE * 3 / train.speed * 1000;
+    const progress = Math.max(0, Math.min(1, (elapsed - levelStartedAt) / duration));
+    const eased = 1 - Math.pow(1 - progress, 3);
+    const stopX = train.direction > 0 ? level.trainX - TRAIN_WIDTH : level.trainX;
+    const startX = stopX - train.direction * TRAIN_APPROACH_DISTANCE;
+    const x = startX + train.direction * TRAIN_APPROACH_DISTANCE * eased;
+    const secondsAfterStop = Math.max(0, (elapsed - levelStartedAt - duration) / 1000);
+    const braking = Math.max(0, Math.min(1, (progress - .58) / .42));
+    return {
+      x,
+      progress,
+      braking,
+      speed: train.maxKmh * Math.pow(1 - progress, 2),
+      secondsAfterStop,
+      settle: progress >= 1 ? Math.sin(secondsAfterStop * 15) * Math.exp(-secondsAfterStop * 5) : 0
+    };
   }
 
   function setKey(event, pressed) {
@@ -216,12 +243,15 @@
     }
 
     const collectedAll = tickets.every(ticket => ticket.collected);
+    const trainMotion = getTrainMotion();
     if (player.x + PLAYER_W >= level.trainX + 25) {
-      if (collectedAll) {
+      player.x = level.trainX - PLAYER_W - 4;
+      if (trainMotion.progress < 1) {
+        message.textContent = trainMotion.braking > .15 ? "The train is braking — please stand behind the line." : "Your train is approaching. Hang on!";
+      } else if (collectedAll) {
         state = "won";
         message.textContent = levelIndex === levels.length - 1 ? "All aboard! You completed every station!" : "All aboard! Choose your next station.";
       } else {
-        player.x = level.trainX - PLAYER_W - 4;
         message.textContent = "The train is waiting — find every ticket first!";
       }
     } else if (collectedAll) {
@@ -480,27 +510,158 @@
   }
 
   function drawTrain() {
-    const x = level.trainX;
-    roundedRect(x, 336, 300, 125, 17, levelIndex === 2 ? "#8771b9" : (levelIndex === 1 ? "#3889aa" : "#df745c"));
-    roundedRect(x + 18, 350, 260, 15, 7, levelIndex === 2 ? "#a994dc" : "#f4b783");
-    for (let i = 0; i < 3; i++) {
-      roundedRect(x + 28 + i * 75, 374, 55, 39, 7, "#bde5e2");
-      ctx.fillStyle = "#ffffff78";
-      ctx.fillRect(x + 36 + i * 75, 379, 17, 26);
+    const train = level.train;
+    const motion = getTrainMotion();
+    const x = motion.x;
+    const y = 350 + motion.settle * 2;
+    const leftFacing = train.direction < 0;
+    const front = leftFacing ? x + 9 : x + TRAIN_WIDTH - 9;
+    const status = motion.progress >= 1 ? "STOPPED" : motion.braking > .05 ? "BRAKING" : "ARRIVING";
+
+    if (motion.speed > 2) {
+      ctx.strokeStyle = `${train.roof}88`;
+      ctx.lineWidth = 2;
+      for (let i = 0; i < 4; i++) {
+        const trailY = y + 24 + i * 19;
+        const trailX = leftFacing ? x + TRAIN_WIDTH + 8 + ((elapsed / 12 + i * 29) % 46) : x - 8 - ((elapsed / 12 + i * 29) % 46);
+        ctx.beginPath();
+        ctx.moveTo(trailX, trailY);
+        ctx.lineTo(trailX + (leftFacing ? 18 : -18), trailY);
+        ctx.stroke();
+      }
     }
-    roundedRect(x + 222, 372, 53, 75, 8, levelIndex === 2 ? "#e7d6a0" : "#f4d28e");
-    roundedRect(x + 234, 386, 29, 61, 6, "#82c9c4");
+
+    roundedRect(x + 17, y, TRAIN_WIDTH - 34, 126, 16, train.body);
+    ctx.fillStyle = train.roof;
+    ctx.beginPath();
+    ctx.moveTo(x + 39, y + 2);
+    ctx.lineTo(x + TRAIN_WIDTH - 39, y + 2);
+    ctx.lineTo(x + TRAIN_WIDTH - 54, y + 17);
+    ctx.lineTo(x + 53, y + 17);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = train.body;
+    ctx.beginPath();
+    if (leftFacing) {
+      ctx.moveTo(x + 42, y + 14);
+      ctx.lineTo(x + 17, y + 32);
+      ctx.lineTo(x + 4, y + 62);
+      ctx.lineTo(x + 19, y + 102);
+      ctx.lineTo(x + 47, y + 119);
+    } else {
+      ctx.moveTo(x + TRAIN_WIDTH - 42, y + 14);
+      ctx.lineTo(x + TRAIN_WIDTH - 17, y + 32);
+      ctx.lineTo(x + TRAIN_WIDTH - 4, y + 62);
+      ctx.lineTo(x + TRAIN_WIDTH - 19, y + 102);
+      ctx.lineTo(x + TRAIN_WIDTH - 47, y + 119);
+    }
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.fillStyle = train.stripe;
+    ctx.fillRect(x + 37, y + 22, TRAIN_WIDTH - 74, 7);
+    ctx.fillStyle = train.trim;
+    ctx.fillRect(x + 31, y + 105, TRAIN_WIDTH - 62, 10);
+    ctx.fillStyle = "#ffffff40";
+    ctx.fillRect(x + 52, y + 19, TRAIN_WIDTH - 104, 2);
+
     for (let i = 0; i < 4; i++) {
-      ctx.fillStyle = "#344d5c";
+      const windowX = x + 54 + i * 54;
+      roundedRect(windowX, y + 37, 43, 39, 7, train.trim);
+      roundedRect(windowX + 3, y + 40, 37, 32, 5, train.window);
+      ctx.fillStyle = "#ffffff8c";
       ctx.beginPath();
-      ctx.arc(x + 52 + i * 69, 459, 14, 0, Math.PI * 2);
+      ctx.moveTo(windowX + 7, y + 43);
+      ctx.lineTo(windowX + 18, y + 43);
+      ctx.lineTo(windowX + 8, y + 67);
+      ctx.closePath();
       ctx.fill();
-      ctx.fillStyle = "#bcc8c5";
+      ctx.fillStyle = train.roof;
+      ctx.fillRect(windowX + 20, y + 74, 2, 5);
+    }
+
+    const doorX = leftFacing ? x + 48 : x + TRAIN_WIDTH - 78;
+    roundedRect(doorX, y + 32, 32, 72, 6, train.trim);
+    roundedRect(doorX + 4, y + 36, 24, 40, 4, train.window);
+    ctx.fillStyle = train.stripe;
+    ctx.fillRect(doorX + 15, y + 36, 2, 40);
+    ctx.fillStyle = "#ffffffa8";
+    ctx.beginPath();
+    ctx.arc(doorX + (leftFacing ? 24 : 8), y + 87, 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    const wheelTravel = (TRAIN_APPROACH_DISTANCE * (1 - Math.pow(1 - motion.progress, 3))) * .09;
+    for (let i = 0; i < 4; i++) {
+      const wheelX = x + 59 + i * 73;
+      ctx.fillStyle = "#283746";
       ctx.beginPath();
-      ctx.arc(x + 52 + i * 69, 459, 6, 0, Math.PI * 2);
+      ctx.arc(wheelX, y + 132, 13, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = "#c0baa9";
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(wheelX, y + 132, 8, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.save();
+      ctx.translate(wheelX, y + 132);
+      ctx.rotate(wheelTravel * (leftFacing ? 1 : -1));
+      ctx.strokeStyle = "#d8d1bc";
+      ctx.lineWidth = 2;
+      for (let spoke = 0; spoke < 4; spoke++) {
+        ctx.rotate(Math.PI / 2);
+        ctx.beginPath();
+        ctx.moveTo(0, -3);
+        ctx.lineTo(0, -8);
+        ctx.stroke();
+      }
+      ctx.restore();
+      ctx.fillStyle = "#8d9ba0";
+      ctx.beginPath();
+      ctx.arc(wheelX, y + 132, 3, 0, Math.PI * 2);
       ctx.fill();
     }
-    roundedRect(x + 258, 426, 36, 20, 9, "#ffe9a7");
+
+    roundedRect(x + 112, y + 84, 105, 17, 4, train.trim);
+    ctx.fillStyle = "#f4ead2";
+    ctx.font = "600 9px 'DM Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(train.id, x + 164, y + 96);
+    ctx.fillStyle = train.roof;
+    ctx.font = "500 7px 'DM Mono', monospace";
+    ctx.fillText(train.style === "moonlight" ? "NIGHT LIMITED" : train.style === "harbor" ? "COASTAL EXPRESS" : "CITY LOCAL", x + 164, y + 29);
+    ctx.textAlign = "start";
+
+    const lampGlow = ctx.createRadialGradient(front, y + 78, 1, front, y + 78, 42);
+    lampGlow.addColorStop(0, "#ffe9ad88");
+    lampGlow.addColorStop(1, "#ffe9ad00");
+    ctx.fillStyle = lampGlow;
+    ctx.fillRect(front - 42, y + 36, 84, 84);
+    roundedRect(front - 5, y + 68, 10, 10, 4, "#fff3c9");
+    const brakeColor = motion.braking > .05 ? "#ff655d" : "#8e433e";
+    roundedRect(leftFacing ? x + TRAIN_WIDTH - 12 : x + 2, y + 91, 8, 10, 3, brakeColor);
+
+    const bannerX = x + TRAIN_WIDTH / 2 - 102;
+    roundedRect(bannerX, y - 37, 204, 27, 7, "#1c3143");
+    roundedRect(bannerX + 2, y - 35, 200, 23, 5, "#f7edd6");
+    ctx.fillStyle = "#345366";
+    ctx.font = "600 8px 'DM Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`${leftFacing ? "←" : "→"}  ${Math.round(motion.speed)} KM/H   ·   ${status}`, x + TRAIN_WIDTH / 2, y - 21);
+    ctx.textAlign = "start";
+
+    const puffAmount = motion.braking > .05 ? motion.braking : Math.max(0, 1 - motion.secondsAfterStop * 1.8);
+    if (puffAmount > .02) {
+      for (let i = 0; i < 3; i++) {
+        const drift = ((elapsed / 45 + i * 13) % 28) - 14;
+        ctx.globalAlpha = puffAmount * (.23 + i * .08);
+        ctx.fillStyle = "#e9e5d8";
+        ctx.beginPath();
+        ctx.arc(front + drift, y + 118 - Math.abs(drift) * 1.4, 5 + i * 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.globalAlpha = 1;
+    }
   }
 
   function drawTickets() {
