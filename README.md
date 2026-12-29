@@ -8,13 +8,15 @@ The first station is a beginner level with two platform tracks, one junction, on
 
 The second station raises the challenge with four platforms, four tracks, three junction switches, and two departing services. Signal/switch operations are limited to four successful changes, while occupied platforms and routes can shift as the departures clear.
 
+The third station, Moonlight Terminal, is an advanced express-dispatch level with four connected tracks, three junctions, two fast express departures, and only three successful signal/switch operations. Each arrival platform has its own deadline, so the longer routes require planning around the express services occupying the junctions. The board shows each due time; missed deadlines cost points and late services earn half their normal completion reward.
+
 Each station also has a distinct train livery and service ID. Drive the arriving train with acceleration and braking, follow its assigned route, and stop at the platform. Automatic braking assistance helps prevent overshooting; red signals and occupied blocks always hold the train.
 
 The canvas includes station-specific platform layouts, parallel tracks, connected junctions, clickable red/green route signals, and block occupancy. Projected occupied-block and train-clearance checks stop unsafe movement before collision. Each new safety hold displays a warning and adds a one-station-minute schedule penalty.
 
 The live service board shows train IDs, destinations, and estimated arrival/departure times. Assign the arriving service to a clear platform from the board; platform routes are calculated through connected junctions, occupied choices are disabled, and route-block checks hold trains safely at red signals when needed.
 
-The live HUD tracks score, elapsed time, train status, completed arrivals/departures, and penalties across all three stations. A valid platform assignment earns 100 points, a completed arrival earns 250, and a completed departure earns 150. Safety holds, rejected occupied-platform assignments, and unsafe signal changes deduct 50 points and add one station minute; each service reward is granted only once.
+The live HUD tracks score, elapsed time, train status, completed arrivals/departures, and penalties across all three stations. A valid platform assignment earns 100 points, an on-time arrival earns 250, and an on-time departure earns 150. Late arrivals and departures earn half their normal completion reward. Missed express deadlines, safety holds, rejected occupied-platform assignments, and unsafe signal changes deduct 50 points; safety-related mistakes also add one station minute. Each service reward is granted only once.
 
 ## Run the game
 

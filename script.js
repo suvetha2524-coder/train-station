@@ -102,15 +102,28 @@
       name: "Moonlight Terminal",
       sky: "#303e68",
       accent: "#d48fda",
-      width: 1660,
-      train: { id: "NL-303", destination: "Silver Falls", direction: -1, speed: 410, maxKmh: 132, body: "#7564a7", roof: "#d3b8df", stripe: "#f0cf87", window: "#d7e4f0", trim: "#3d4165", style: "moonlight" },
+      width: 1900,
+      train: { id: "NLX-303", destination: "Silver Falls", direction: -1, speed: 500, maxKmh: 160, body: "#7564a7", roof: "#d3b8df", stripe: "#f0cf87", window: "#d7e4f0", trim: "#3d4165", style: "moonlight" },
       railway: {
         blockLength: 420,
-        tracks: [{ id: "T1", name: "NORTH", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }, { id: "T3", name: "FREIGHT", y: 532 }],
-        platforms: [{ id: "P1", track: "T1", x: 120, stopX: 1600, label: "NIGHT LOCAL" }, { id: "P2", track: "T2", x: 730, stopX: 1430, label: "MOON EXPRESS" }, { id: "P3", track: "T3", x: 1250, stopX: 1000, label: "MAIL SERVICE" }],
+        tracks: [{ id: "T1", name: "NORTH", y: 466 }, { id: "T2", name: "EXPRESS", y: 488 }, { id: "T3", name: "VALLEY", y: 510 }, { id: "T4", name: "RIDGE", y: 532 }],
+        platforms: [
+          { id: "P1", track: "T1", x: 1180, stopX: 1500, label: "NORTH LOCAL", arrivalDeadlineMs: 7000 },
+          { id: "P2", track: "T2", x: 980, stopX: 1300, label: "MOON EXPRESS", arrivalDeadlineMs: 10500 },
+          { id: "P3", track: "T3", x: 680, stopX: 1000, label: "VALLEY RAPID", arrivalDeadlineMs: 15000 },
+          { id: "P4", track: "T4", x: 330, stopX: 650, label: "RIDGE LIMITED", arrivalDeadlineMs: 20000 }
+        ],
         defaultPlatform: "P2",
-        junctions: [{ id: "J1", from: "T1", to: "T2", x: 1610 }, { id: "J2", from: "T2", to: "T3", x: 1120 }],
-        traffic: { id: "NIGHT-51", destination: "Dawn Valley", route: ["T2", "T3"], x: 1570, width: 210, direction: -1, speed: 580, departAfter: 1500, body: "#7891b4" }
+        junctions: [
+          { id: "J1", from: "T1", to: "T2", x: 1600 },
+          { id: "J2", from: "T2", to: "T3", x: 1250 },
+          { id: "J3", from: "T3", to: "T4", x: 920 }
+        ],
+        switchLimit: 3,
+        traffic: [
+          { id: "EXP-67", destination: "Moon Valley", route: ["T3"], x: 850, width: 190, direction: -1, speed: 650, departAfter: 4000, deadlineMs: 8000, body: "#7891b4" },
+          { id: "EXP-84", destination: "Silver Terminal", route: ["T4"], x: 520, width: 190, direction: -1, speed: 600, departAfter: 8500, deadlineMs: 15000, body: "#d483a7" }
+        ]
       },
       platforms: [{ x: 200, y: 370, w: 135 }, { x: 420, y: 310, w: 130 }, { x: 645, y: 355, w: 140 }, { x: 875, y: 295, w: 130 }, { x: 1095, y: 350, w: 145 }, { x: 1300, y: 315, w: 110 }],
       tickets: [[135, 415], [260, 332], [465, 272], [700, 317], [925, 257], [1150, 312], [1350, 277], [1390, 415]]
@@ -120,7 +133,9 @@
   const levelProgress = levels.map(() => ({
     assignmentRewarded: false,
     arrivalCompleted: false,
-    departureCompletedIds: new Set()
+    arrivalDeadlineMissed: false,
+    departureCompletedIds: new Set(),
+    lateDepartureIds: new Set()
   }));
   const totalScheduleCount = levels.reduce((total, item) =>
     total + 1 + (Array.isArray(item.railway.traffic) ? item.railway.traffic.length : 1), 0);
@@ -171,17 +186,11 @@
   let signalHitAreas = [];
   let lastTime = 0;
   let elapsed = 0;
-  let levelStartedAt = 0;
-  let trafficStartedAt = 0;
-  let scheduleStartedAt = 0;
   let lastScheduleMinute = -1;
 
   function startLevel(index) {
     levelIndex = index;
     level = levels[index];
-    levelStartedAt = elapsed;
-    trafficStartedAt = elapsed;
-    scheduleStartedAt = elapsed;
     gameElapsedMs = 0;
     lastHudSecond = -1;
     signalOverrides = {};
@@ -256,6 +265,15 @@
     return `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`;
   }
 
+  function getEffectiveScheduleMs() {
+    return gameElapsedMs + safetyPenaltyMinutes * GAME_MINUTE_MS;
+  }
+
+  function getArrivalDeadlineMs() {
+    const platform = level.railway.platforms.find(item => item.id === currentPlatformId);
+    return platform.arrivalDeadlineMs ?? level.railway.arrivalDeadlineMs ?? null;
+  }
+
   function isPlatformAvailable(platform) {
     const stopLeft = level.train.direction > 0 ? platform.stopX - TRAIN_WIDTH : platform.stopX;
     const blocks = blocksForSegment({ track: platform.track, start: stopLeft, end: stopLeft + TRAIN_WIDTH });
@@ -273,11 +291,15 @@
     }).join("");
     const departureRows = trafficServices.map(traffic => {
       const trafficPlatform = level.railway.platforms.find(platform => platform.track === traffic.route[0]);
+      const departureTime = CLOCK_START_MINUTES + Math.ceil(traffic.departAfter / GAME_MINUTE_MS);
+      const deadline = traffic.deadlineMs !== undefined
+        ? `<span class="schedule-status">DUE BY ${formatClock(CLOCK_START_MINUTES + Math.ceil(traffic.deadlineMs / GAME_MINUTE_MS))}</span>`
+        : "";
       return `<tr>
         <td><span class="service-id departing">${traffic.id}</span><span class="schedule-status">DEPARTING SERVICE</span></td>
         <td><span class="service-destination">${traffic.destination}</span></td>
         <td><span class="schedule-time">${formatClock(CLOCK_START_MINUTES)}</span><span class="schedule-status">AT STATION</span></td>
-        <td><span class="schedule-time" id="traffic-departure-${traffic.id}">${formatClock(CLOCK_START_MINUTES + safetyPenaltyMinutes + Math.ceil((trafficStartedAt - scheduleStartedAt + traffic.departAfter) / GAME_MINUTE_MS))}</span><span class="schedule-status" id="traffic-status-${traffic.id}">READY TO DEPART</span></td>
+        <td><span class="schedule-time" id="traffic-departure-${traffic.id}">${formatClock(departureTime)}</span><span class="schedule-status" id="traffic-status-${traffic.id}">READY TO DEPART</span>${deadline}</td>
         <td><span class="schedule-time">${trafficPlatform ? `${trafficPlatform.id} · ${traffic.route[0]}` : traffic.route[0]}</span></td>
       </tr>`;
     }).join("");
@@ -295,37 +317,52 @@
 
   function updateScheduleTimes() {
     if (!level) return;
-    const minute = Math.floor(Math.max(0, elapsed - scheduleStartedAt) / GAME_MINUTE_MS) + safetyPenaltyMinutes;
+    const minute = Math.floor(getEffectiveScheduleMs() / GAME_MINUTE_MS);
     lastScheduleMinute = minute;
     scheduleClock.textContent = formatClock(CLOCK_START_MINUTES + minute);
 
     const motion = getTrainMotion();
     const nowMinutes = CLOCK_START_MINUTES + minute;
     const activeThrottle = Math.max(keys.accelerate ? 1 : 0, Number(throttleControl.value) / 100);
+    const progress = levelProgress[levelIndex];
+    const arrivalDeadlineMs = getArrivalDeadlineMs();
     let arrivalMinutes = null;
     let arrivalStatus = "AWAITING DRIVER";
     if (motion.waiting) {
       arrivalStatus = motion.waiting;
     } else if (trainArrived) {
       arrivalMinutes = nowMinutes;
-      arrivalStatus = "AT PLATFORM";
+      arrivalStatus = progress.arrivalDeadlineMissed ? "LATE ARRIVAL" : "AT PLATFORM";
     } else if (trainVelocity > 1 || activeThrottle > 0) {
       const estimateSpeed = Math.max(trainVelocity, Math.min(level.train.speed * .65, Math.sqrt(2 * TRAIN_ACCELERATION * getDistanceToStop())));
       arrivalMinutes = nowMinutes + Math.ceil(getDistanceToStop() / Math.max(35, estimateSpeed) * 1000 / GAME_MINUTE_MS);
       arrivalStatus = trainVelocity > 1 ? trainBrakeVisual > .1 ? "BRAKING" : "IN MOTION" : "READY TO ROLL";
     }
+    if (progress.arrivalDeadlineMissed && !trainArrived) {
+      arrivalStatus = motion.waiting ? `DEADLINE MISSED · ${motion.waiting}` : "DEADLINE MISSED";
+    } else if (arrivalMinutes === null && arrivalDeadlineMs !== null && arrivalStatus === "AWAITING DRIVER") {
+      arrivalMinutes = CLOCK_START_MINUTES + Math.ceil(arrivalDeadlineMs / GAME_MINUTE_MS);
+      arrivalStatus = progress.arrivalDeadlineMissed ? "DEADLINE MISSED" : "DUE BY";
+    } else if (!trainArrived && arrivalDeadlineMs !== null &&
+      arrivalMinutes > CLOCK_START_MINUTES + Math.ceil(arrivalDeadlineMs / GAME_MINUTE_MS)) {
+      arrivalStatus = "AT RISK";
+    }
     document.getElementById("incoming-arrival").textContent = arrivalMinutes === null ? "--:--" : formatClock(arrivalMinutes);
     document.getElementById("incoming-departure").textContent = arrivalMinutes === null ? "--:--" : formatClock(arrivalMinutes + 3);
     const status = document.getElementById("incoming-status");
-    status.textContent = arrivalStatus === "AWAITING DRIVER" ? "AWAITING DEPARTURE" : arrivalStatus === "AT PLATFORM" ? "AT PLATFORM" : arrivalStatus === "IN MOTION" || arrivalStatus === "BRAKING" || arrivalStatus === "READY TO ROLL" ? arrivalStatus : `HELD · ${arrivalStatus}`;
-    status.classList.toggle("is-holding", motion.waiting);
+    status.textContent = arrivalStatus === "AWAITING DRIVER" ? "AWAITING DEPARTURE" :
+      arrivalStatus === "AT PLATFORM" || arrivalStatus === "LATE ARRIVAL" || arrivalStatus === "AT RISK" ||
+      arrivalStatus === "DUE BY" || arrivalStatus === "DEADLINE MISSED" || arrivalStatus === "IN MOTION" ||
+      arrivalStatus === "BRAKING" || arrivalStatus === "READY TO ROLL" ? arrivalStatus : `HELD · ${arrivalStatus}`;
+    status.classList.toggle("is-holding", motion.waiting || arrivalStatus === "AT RISK" || arrivalStatus === "DEADLINE MISSED" || arrivalStatus === "LATE ARRIVAL");
 
     for (const traffic of getTrafficMotions()) {
       const status = document.getElementById(`traffic-status-${traffic.id}`);
-      status.textContent = traffic.parked ? "READY TO DEPART" : traffic.active ? "DEPARTING" : "DEPARTED";
-      document.getElementById(`traffic-departure-${traffic.id}`).textContent = formatClock(
-        CLOCK_START_MINUTES + safetyPenaltyMinutes + Math.ceil((trafficStartedAt - scheduleStartedAt + traffic.departAfter) / GAME_MINUTE_MS)
-      );
+      const late = progress.lateDepartureIds.has(traffic.id);
+      status.textContent = progress.departureCompletedIds.has(traffic.id)
+        ? late ? "DEPARTED LATE" : "DEPARTED ON TIME"
+        : traffic.parked ? "READY TO DEPART" : traffic.active ? "DEPARTING" : "DEPARTED";
+      status.classList.toggle("is-holding", late);
     }
 
     const platformState = document.getElementById("platform-state");
@@ -523,19 +560,35 @@
     const note = document.getElementById("dispatch-note");
     note.textContent = `Penalty: ${reason}. -${MISTAKE_PENALTY_POINTS} points.`;
     note.classList.add("is-warning");
-    if (scheduleMinutes > 0) {
-      updateSafetyReadout();
-      updateScheduleTimes();
-    }
+    if (scheduleMinutes > 0) updateSafetyReadout();
+    updateScheduleTimes();
   }
 
   function updateScheduleProgress() {
     if (document.body.classList.contains("menu-open")) return;
     const progress = levelProgress[levelIndex];
+    const scheduleMs = getEffectiveScheduleMs();
+    const arrivalDeadlineMs = getArrivalDeadlineMs();
+    if (!progress.arrivalCompleted && !progress.arrivalDeadlineMissed &&
+      arrivalDeadlineMs !== null && scheduleMs > arrivalDeadlineMs) {
+      progress.arrivalDeadlineMissed = true;
+      applyPenalty(`Arrival deadline missed for ${currentPlatformId}`);
+    }
+
+    for (const traffic of getTrafficServices()) {
+      if (!progress.departureCompletedIds.has(traffic.id) &&
+        !progress.lateDepartureIds.has(traffic.id) &&
+        traffic.deadlineMs !== undefined && scheduleMs > traffic.deadlineMs) {
+        progress.lateDepartureIds.add(traffic.id);
+        applyPenalty(`Departure deadline missed for ${traffic.id}`);
+      }
+    }
+
     if (trainArrived && !progress.arrivalCompleted) {
       progress.arrivalCompleted = true;
       completedSchedules++;
-      awardPoints(ARRIVAL_REWARD, `${level.train.id} arrived on platform ${currentPlatformId}: +${ARRIVAL_REWARD} points.`);
+      const reward = progress.arrivalDeadlineMissed ? Math.floor(ARRIVAL_REWARD / 2) : ARRIVAL_REWARD;
+      awardPoints(reward, `${level.train.id} arrived on platform ${currentPlatformId}${progress.arrivalDeadlineMissed ? " late" : ""}: +${reward} points.`);
       if (levelIndex === 0 && tutorialStep === 2) showTutorialStep(3);
     }
 
@@ -543,7 +596,9 @@
       if (!traffic.parked && !traffic.active && !progress.departureCompletedIds.has(traffic.id)) {
         progress.departureCompletedIds.add(traffic.id);
         completedSchedules++;
-        awardPoints(DEPARTURE_REWARD, `${traffic.id} departed safely: +${DEPARTURE_REWARD} points.`);
+        const late = progress.lateDepartureIds.has(traffic.id);
+        const reward = late ? Math.floor(DEPARTURE_REWARD / 2) : DEPARTURE_REWARD;
+        awardPoints(reward, `${traffic.id} departed ${late ? "late" : "on time"}: +${reward} points.`);
       }
     }
     const allDeparturesCompleted = getTrafficServices().every(traffic => progress.departureCompletedIds.has(traffic.id));
@@ -656,7 +711,7 @@
   }
 
   function getTrafficMotion(traffic, lookAheadMs = 0) {
-    const movingMs = Math.max(0, elapsed + lookAheadMs - trafficStartedAt - traffic.departAfter);
+    const movingMs = Math.max(0, getEffectiveScheduleMs() + lookAheadMs - traffic.departAfter);
     const x = traffic.x + traffic.direction * traffic.speed * movingMs / 1000;
     return {
       ...traffic,
@@ -961,8 +1016,9 @@
   });
 
   function update(dt) {
-    if (state !== "playing" || document.body.classList.contains("menu-open")) return;
+    if (document.body.classList.contains("menu-open")) return;
     gameElapsedMs += dt * 16.67;
+    if (state !== "playing") return;
     updateTrain(dt);
     updateDriveDisplay();
     updateHud();
@@ -1664,7 +1720,7 @@
     elapsed = time;
     update(dt);
     updateScheduleProgress();
-    if (Math.floor(Math.max(0, elapsed - scheduleStartedAt) / GAME_MINUTE_MS) + safetyPenaltyMinutes !== lastScheduleMinute) updateScheduleTimes();
+    if (Math.floor(getEffectiveScheduleMs() / GAME_MINUTE_MS) !== lastScheduleMinute) updateScheduleTimes();
     draw();
     requestAnimationFrame(frame);
   }
