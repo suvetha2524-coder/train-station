@@ -10,6 +10,8 @@ The canvas includes three signposted platforms, parallel tracks, connected junct
 
 The live service board shows train IDs, destinations, and estimated arrival/departure times. Assign the arriving service to a clear platform from the board; platform routes are calculated through connected junctions, occupied choices are disabled, and route-block checks hold trains safely at red signals when needed.
 
+The live HUD tracks score, elapsed time, train status, completed arrivals/departures, and penalties across all three stations. A valid platform assignment earns 100 points, a completed arrival earns 250, and a completed departure earns 150. Safety holds, rejected occupied-platform assignments, and unsafe signal changes deduct 50 points and add one station minute; each service reward is granted only once.
+
 ## Run the game
 
 Open `index.html` in a modern browser. For local development, you can also serve this folder with any static web server.
@@ -31,6 +33,7 @@ train-station/
 - Accelerate the arriving train by holding **I** or moving the throttle slider.
 - Brake with **K** or the brake slider; begin braking before the stopping point for a smooth arrival.
 - The train follows its assigned route and stops at the platform. Red signals, occupied blocks, and unsafe train clearances prevent movement until the route is safe; each new safety hold adds a station-minute penalty.
+- Earn points by assigning a clear platform and completing each arrival/departure schedule. Unsafe movement, signal changes, and occupied-platform mistakes reduce your score and add penalties shown in the HUD.
 - On touch screens, use the on-screen arrow buttons.
 - Collect all the golden tickets, then reach the train to finish the station.
 - Choose any of the three stations with the numbered buttons. Restart the current station with **Restart**.

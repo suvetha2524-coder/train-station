@@ -54,6 +54,14 @@ h1 { margin: 4px 0 0; color: #18334b; font-size: clamp(20px, 3vw, 25px); letter-
 .ticket-counter { gap: 7px; color: #243f55; font-family: "DM Mono", monospace; font-size: 14px; font-weight: 500; }
 .ticket-icon { color: #f2ad3f; font-size: 19px; }
 .ticket-label { color: #9aa6ad; font-family: "DM Sans", sans-serif; font-size: 12px; font-weight: 400; }
+.live-hud { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; border-top: 1px solid #edf1f3; border-bottom: 1px solid #edf1f3; background: #e9eff0; }
+.hud-stat { display: flex; min-width: 0; min-height: 65px; flex-direction: column; justify-content: center; padding: 9px 16px; background: #fbfcfc; }
+.hud-stat > span { color: #96a4aa; font: 9px "DM Mono", monospace; letter-spacing: .11em; }
+.hud-stat strong { overflow: hidden; margin-top: 4px; color: #29485a; font: 600 16px "DM Mono", monospace; text-overflow: ellipsis; white-space: nowrap; }
+.hud-stat small { color: #9aa7ad; font: 9px "DM Mono", monospace; }
+.hud-train-stat strong { color: #358e79; font-size: 12px; }
+#hud-penalties { color: #bd6558; }
+.hud-rules { grid-column: 1 / -1; margin: 0; padding: 7px 12px; background: #f6f9f8; color: #8c9ca2; font-size: 9px; text-align: center; }
 
 .canvas-wrap { position: relative; overflow: hidden; background: #b7e5df; }
 canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
@@ -116,6 +124,8 @@ footer span { color: #efb246; }
   .control-instructions { gap: 10px; }
   .key-group { gap: 3px; font-size: 10px; }
   .control-tip { display: none; }
+  .live-hud { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .hud-stat { min-height: 59px; padding: 8px 12px; }
 }
 
 @media (max-width: 440px) {
@@ -124,6 +134,8 @@ footer span { color: #efb246; }
   .control-instructions .key-group:first-child > span { font-size: 10px; }
   .control-instructions .key-group:first-child kbd { font-size: 10px; }
   .touch-controls { display: flex; }
+  .live-hud { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .hud-train-stat strong { font-size: 11px; }
 }
 
 @media (prefers-reduced-motion: reduce) {

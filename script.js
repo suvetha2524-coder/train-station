@@ -16,6 +16,12 @@
   const driveDistance = document.getElementById("drive-distance");
   const safetyIncidents = document.getElementById("safety-incidents");
   const safetyPenalty = document.getElementById("safety-penalty");
+  const hudScore = document.getElementById("hud-score");
+  const hudTimer = document.getElementById("hud-timer");
+  const hudTrainStatus = document.getElementById("hud-train-status");
+  const hudSchedules = document.getElementById("hud-schedules");
+  const hudPenalties = document.getElementById("hud-penalties");
+  const hudPenaltyPoints = document.getElementById("hud-penalty-points");
   const serviceBoard = document.getElementById("service-board");
   const scheduleClock = document.getElementById("schedule-clock");
   const mainMenu = document.getElementById("main-menu");
@@ -93,6 +99,17 @@
     }
   ];
 
+  const levelProgress = levels.map(() => ({
+    assignmentRewarded: false,
+    arrivalCompleted: false,
+    departureCompleted: false
+  }));
+  const SCHEDULES_PER_LEVEL = 2;
+  const ASSIGNMENT_REWARD = 100;
+  const ARRIVAL_REWARD = 250;
+  const DEPARTURE_REWARD = 150;
+  const MISTAKE_PENALTY_POINTS = 50;
+
   const keys = { left: false, right: false, jump: false, accelerate: false, trainBrake: false };
   let levelIndex = 0;
   let level;
@@ -111,6 +128,12 @@
   let safetyPenaltyMinutes = 0;
   let activeSafetyHold = "";
   let safetyHoldPosition = 0;
+  let score = 0;
+  let completedSchedules = 0;
+  let penaltyCount = 0;
+  let penaltyPointTotal = 0;
+  let gameElapsedMs = 0;
+  let lastHudSecond = -1;
   let cameraX = 0;
   let state = "playing";
   let jumpQueued = false;
@@ -129,6 +152,8 @@
     levelStartedAt = elapsed;
     trafficStartedAt = elapsed;
     scheduleStartedAt = elapsed;
+    gameElapsedMs = 0;
+    lastHudSecond = -1;
     signalOverrides = {};
     signalHitAreas = [];
     safetyIncidentCount = 0;
@@ -160,6 +185,8 @@
     });
     updateCounter();
     updateSafetyReadout();
+    updateDriveDisplay();
+    updateHud();
     renderScheduleBoard();
     updateScheduleTimes();
   }
@@ -281,7 +308,9 @@
       return;
     }
     if (!isPlatformAvailable(platform)) {
-      note.textContent = `${platform.id} is occupied. Choose a clear platform; the train will not enter a reserved block.`;
+      applyPenalty(`Occupied platform ${platform.id}`, SAFETY_PENALTY_MINUTES);
+      note.textContent = `${platform.id} is occupied. -${MISTAKE_PENALTY_POINTS} points and +${SAFETY_PENALTY_MINUTES} station minute. Choose a clear platform.`;
+      note.classList.add("is-warning");
       renderScheduleBoard();
       updateScheduleTimes();
       return;
@@ -289,7 +318,6 @@
     currentPlatformId = platform.id;
     trainStopX = platform.stopX;
     trainRoute = findTrackRoute(platform.track);
-    levelStartedAt = elapsed;
     resetTrainMovement();
     keys.accelerate = false;
     keys.trainBrake = false;
@@ -297,7 +325,14 @@
     brakeControl.value = "0";
     state = "playing";
     message.textContent = `${level.train.id} rerouted to ${platform.id}. Watching the route signals…`;
-    note.textContent = `${level.train.id} assigned to ${platform.id} · ${platform.track} via ${trainRoute.join(" → ")}.`;
+    const progress = levelProgress[levelIndex];
+    let rewardNotice = "";
+    if (!progress.assignmentRewarded) {
+      progress.assignmentRewarded = true;
+      awardPoints(ASSIGNMENT_REWARD, `${level.train.id} scheduled on ${platform.id}: +${ASSIGNMENT_REWARD} points.`);
+      rewardNotice = ` · +${ASSIGNMENT_REWARD} points`;
+    }
+    note.textContent = `${level.train.id} assigned to ${platform.id} · ${platform.track} via ${trainRoute.join(" → ")}${rewardNotice}.`;
     renderScheduleBoard();
     updateScheduleTimes();
   }
@@ -410,17 +445,70 @@
     activeSafetyHold = reason;
     safetyHoldPosition = trainPosition;
     safetyIncidentCount++;
-    safetyPenaltyMinutes += SAFETY_PENALTY_MINUTES;
     updateSafetyReadout();
+    applyPenalty(reason, SAFETY_PENALTY_MINUTES);
     document.getElementById("dispatch-note").textContent =
       `SAFETY HOLD: ${reason}. Movement prevented; +${SAFETY_PENALTY_MINUTES} station minute penalty (${safetyPenaltyMinutes} total).`;
     document.getElementById("dispatch-note").classList.add("is-warning");
-    updateScheduleTimes();
   }
 
   function updateSafetyReadout() {
     safetyIncidents.textContent = String(safetyIncidentCount);
     safetyPenalty.textContent = String(safetyPenaltyMinutes);
+  }
+
+  function awardPoints(points, notice) {
+    score += points;
+    updateHud();
+    const note = document.getElementById("dispatch-note");
+    if (!note.classList.contains("is-warning")) note.textContent = notice;
+  }
+
+  function applyPenalty(reason, scheduleMinutes = 0) {
+    score -= MISTAKE_PENALTY_POINTS;
+    penaltyCount++;
+    penaltyPointTotal += MISTAKE_PENALTY_POINTS;
+    safetyPenaltyMinutes += scheduleMinutes;
+    updateHud();
+    const note = document.getElementById("dispatch-note");
+    note.textContent = `Penalty: ${reason}. -${MISTAKE_PENALTY_POINTS} points.`;
+    note.classList.add("is-warning");
+    if (scheduleMinutes > 0) {
+      updateSafetyReadout();
+      updateScheduleTimes();
+    }
+  }
+
+  function updateScheduleProgress() {
+    if (document.body.classList.contains("menu-open")) return;
+    const progress = levelProgress[levelIndex];
+    if (trainArrived && !progress.arrivalCompleted) {
+      progress.arrivalCompleted = true;
+      completedSchedules++;
+      awardPoints(ARRIVAL_REWARD, `${level.train.id} arrived on platform ${currentPlatformId}: +${ARRIVAL_REWARD} points.`);
+    }
+
+    const traffic = getTrafficMotion();
+    if (!traffic.parked && !traffic.active && !progress.departureCompleted) {
+      progress.departureCompleted = true;
+      completedSchedules++;
+      awardPoints(DEPARTURE_REWARD, `${traffic.id} departed safely: +${DEPARTURE_REWARD} points.`);
+    }
+  }
+
+  function updateHud() {
+    const totalSeconds = Math.floor((gameElapsedMs + safetyPenaltyMinutes * GAME_MINUTE_MS) / 1000);
+    const elapsedMinutes = Math.floor(totalSeconds / 60);
+    const elapsedSeconds = totalSeconds % 60;
+    hudScore.textContent = String(score);
+    hudTrainStatus.textContent = driveStatus.textContent;
+    hudSchedules.textContent = `${completedSchedules} / ${levels.length * SCHEDULES_PER_LEVEL}`;
+    hudPenalties.textContent = String(penaltyCount);
+    hudPenaltyPoints.textContent = `-${penaltyPointTotal} pts`;
+    if (totalSeconds !== lastHudSecond) {
+      lastHudSecond = totalSeconds;
+      hudTimer.textContent = `${String(elapsedMinutes).padStart(2, "0")}:${String(elapsedSeconds).padStart(2, "0")}`;
+    }
   }
 
   function updateDriveDisplay() {
@@ -435,6 +523,7 @@
     driveSpeed.textContent = String(Math.round(motion.speed));
     driveStatus.textContent = status;
     driveDistance.textContent = trainArrived ? "0 m" : `${Math.ceil(getDistanceToStop())} m`;
+    hudTrainStatus.textContent = status;
   }
 
   function getRouteJunctions(route) {
@@ -609,7 +698,9 @@
     const occupied = isJunctionOccupied(junction);
     if (occupied) {
       signalOverrides[junction.id] = "red";
-      document.getElementById("dispatch-note").textContent = `${junction.id} stays RED: its connected route is occupied.`;
+      applyPenalty(`Unsafe signal change at occupied junction ${junction.id}`, SAFETY_PENALTY_MINUTES);
+      document.getElementById("dispatch-note").textContent =
+        `${junction.id} stays RED: route occupied. -${MISTAKE_PENALTY_POINTS} points and +${SAFETY_PENALTY_MINUTES} station minute.`;
       return;
     }
     const nextAspect = getSignalAspect(junction) === "green" ? "red" : "green";
@@ -756,8 +847,10 @@
 
   function update(dt) {
     if (state !== "playing" || document.body.classList.contains("menu-open")) return;
+    gameElapsedMs += dt * 16.67;
     updateTrain(dt);
     updateDriveDisplay();
+    updateHud();
     const previousBottom = player.y + PLAYER_H;
     const move = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     player.vx = move * 3.3;
@@ -1456,6 +1549,7 @@
     lastTime = time;
     elapsed = time;
     update(dt);
+    updateScheduleProgress();
     if (Math.floor(Math.max(0, elapsed - scheduleStartedAt) / GAME_MINUTE_MS) + safetyPenaltyMinutes !== lastScheduleMinute) updateScheduleTimes();
     draw();
     requestAnimationFrame(frame);
