@@ -111,7 +111,7 @@
           <div class="hud-stat"><span>SCHEDULES</span><strong id="hud-schedules">0 / 8</strong></div>
           <div class="hud-stat"><span>PENALTIES</span><strong id="hud-penalties">0</strong><small id="hud-penalty-points">-0 pts</small></div>
           <div class="hud-stat"><span>SWITCHES</span><strong id="hud-switches">FREE</strong><small>OPERATIONS</small></div>
-          <p class="hud-rules">Clear platform +100 · On-time arrival +250 · Departure +150 · Mistake -50 · Express deadlines reduce rewards</p>
+          <p class="hud-rules">Clear platform +100 · On-time arrival +250 · Departure +150 · Mistake -50 · 5 penalties end the attempt · Express deadlines reduce rewards</p>
         </section>
 
         <div class="canvas-wrap">
@@ -128,7 +128,10 @@
             <button class="level-button" data-level="1" type="button" aria-pressed="false" disabled>02</button>
             <button class="level-button" data-level="2" type="button" aria-pressed="false" disabled>03</button>
           </nav>
-          <button class="restart-button" id="restart" type="button" aria-label="Restart level">↻ <span>Restart</span></button>
+          <div class="toolbar-actions">
+            <button class="pause-button" id="pause-game" type="button" aria-label="Pause game" title="Pause or resume with P or Escape">Ⅱ <span>Pause</span></button>
+            <button class="restart-button" id="restart" type="button" aria-label="Restart level">↻ <span>Restart</span></button>
+          </div>
         </div>
 
         <div class="controls" aria-label="Game controls">
@@ -143,6 +146,19 @@
           </div>
           <p class="control-tip">Find every ticket, then drive with <kbd>I</kbd> / the throttle and brake with <kbd>K</kbd> / the brake slider. The train stops automatically at the assigned platform.</p>
         </div>
+        <section class="game-state-overlay" id="game-state-overlay" aria-live="assertive" hidden>
+          <div class="game-state-panel">
+            <p class="eyebrow" id="state-kicker">STATION STATUS</p>
+            <h2 id="state-title"></h2>
+            <p id="state-message"></p>
+            <p class="state-summary" id="state-summary"></p>
+            <div class="state-actions">
+              <button class="state-button state-button-primary" id="state-primary" type="button"></button>
+              <button class="state-button" id="state-secondary" type="button"></button>
+              <button class="state-button state-button-subtle" id="state-tertiary" type="button"></button>
+            </div>
+          </div>
+        </section>
       </section>
 
       <section class="dispatch-card" aria-labelledby="dispatch-title">

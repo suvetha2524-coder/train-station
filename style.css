@@ -41,6 +41,7 @@ button { font: inherit; }
 .top-note, footer { color: #82909c; font-size: 12px; }
 
 .game-card {
+  position: relative;
   overflow: hidden;
   border: 1px solid #e6ecef;
   border-radius: 16px;
@@ -90,7 +91,7 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
 .game-toolbar { min-height: 61px; justify-content: space-between; padding: 0 24px; border-bottom: 1px solid #edf1f3; }
 .level-picker { gap: 7px; }
 .toolbar-label { margin-right: 7px; }
-.level-button, .restart-button {
+.level-button, .restart-button, .pause-button {
   min-width: 34px;
   height: 32px;
   border: 1px solid #e7edef;
@@ -101,12 +102,30 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
   transition: background .15s, color .15s, border-color .15s;
 }
 .level-button { font-family: "DM Mono", monospace; font-size: 11px; }
-.level-button:hover, .restart-button:hover { border-color: #9ed7ca; color: #258d79; }
+.level-button:hover, .restart-button:hover, .pause-button:hover { border-color: #9ed7ca; color: #258d79; }
 .level-button.active { border-color: #36a98f; background: #36a98f; color: white; }
 .level-button:disabled { cursor: not-allowed; opacity: .48; }
 .level-button.is-complete:not(.active) { border-color: #a7d6c9; color: #328d77; }
 .restart-button { padding: 0 11px; font-size: 13px; }
 .restart-button span { margin-left: 4px; font-size: 11px; }
+.toolbar-actions { display: flex; align-items: center; gap: 7px; }
+.pause-button { padding: 0 11px; font-size: 13px; }
+.pause-button span { margin-left: 4px; font-size: 11px; }
+.pause-button:disabled { cursor: not-allowed; opacity: .5; }
+
+.game-state-overlay { position: absolute; z-index: 12; inset: 0; display: grid; place-items: center; padding: 24px; background: #102a43d9; backdrop-filter: blur(5px); }
+.game-state-overlay[hidden], .state-button[hidden] { display: none; }
+.game-state-panel { width: min(100%, 430px); padding: clamp(22px, 5vw, 36px); border: 1px solid #ffffff55; border-radius: 17px; background: linear-gradient(145deg, #fffdf6, #f3f7f4); box-shadow: 0 22px 65px #071a2b66; text-align: center; }
+.game-state-panel .eyebrow { color: #668f83; }
+.game-state-panel h2 { margin: 8px 0; color: #193b50; font-size: clamp(25px, 5vw, 35px); letter-spacing: -.05em; }
+.game-state-panel > p:not(.eyebrow) { margin: 7px auto; color: #637985; font-size: 13px; line-height: 1.55; }
+.game-state-panel .state-summary { color: #338a75; font: 11px "DM Mono", monospace; }
+.state-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 9px; margin-top: 21px; }
+.state-button { min-height: 39px; padding: 0 14px; border: 1px solid #dfe8e7; border-radius: 8px; background: #fff; color: #536e7a; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+.state-button:hover { transform: translateY(-1px); border-color: #9acdbd; color: #287c68; }
+.state-button-primary { border-color: #389f84; background: #389f84; color: #fff; }
+.state-button-primary:hover { border-color: #2f896f; background: #2f896f; color: #fff; }
+.state-button-subtle { border-color: transparent; background: transparent; color: #809097; }
 
 .controls { display: flex; min-height: 58px; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 24px; }
 .control-instructions { gap: 22px; }
@@ -129,6 +148,8 @@ footer span { color: #efb246; }
   .objective-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; text-align: left; }
   .canvas-hint { top: 8px; padding: 6px 9px; font-size: 10px; }
   .game-toolbar { min-height: 55px; padding: 0 14px; }
+  .toolbar-actions { gap: 5px; }
+  .pause-button, .restart-button { padding: 0 8px; }
   .controls { min-height: 58px; padding: 9px 13px; }
   .control-instructions { gap: 10px; }
   .key-group { gap: 3px; font-size: 10px; }

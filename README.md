@@ -14,6 +14,8 @@ Each station now has its own scenery and railway identity: the City Platform has
 
 The campaign unlocks one level at a time. Level 1 requires collecting all tickets, safely receiving its train, and waiting for the City departure to clear; Level 2 requires both harbor departures to clear; Level 3 adds the express deadlines. Completion bonuses grow by level, with an additional perfect-clear bonus for finishing without penalties or missed deadlines. Unlocks, completion status, and best per-level scores are saved in the browser.
 
+Pause and resume from the toolbar or with **P** / **Escape**; paused stations freeze the game clock and schedule. Each attempt ends after five penalties and offers a retry or return to the menu. Completing a station opens a level-complete screen with continue, replay, and menu options; finishing the final station opens the campaign victory screen.
+
 Each station also has a distinct train livery and service ID. Drive the arriving train with acceleration and braking, follow its assigned route, and stop at the platform. Automatic braking assistance helps prevent overshooting; red signals and occupied blocks always hold the train.
 
 The canvas includes station-specific platform layouts, parallel tracks, connected junctions, clickable red/green route signals, and block occupancy. Projected occupied-block and train-clearance checks stop unsafe movement before collision. Each new safety hold displays a warning and adds a one-station-minute schedule penalty.

@@ -7,7 +7,16 @@
   const ticketCount = document.getElementById("ticket-count");
   const message = document.getElementById("game-message");
   const levelButtons = [...document.querySelectorAll(".level-button")];
+  const pauseButton = document.getElementById("pause-game");
   const restartButton = document.getElementById("restart");
+  const gameStateOverlay = document.getElementById("game-state-overlay");
+  const stateKicker = document.getElementById("state-kicker");
+  const stateTitle = document.getElementById("state-title");
+  const stateMessage = document.getElementById("state-message");
+  const stateSummary = document.getElementById("state-summary");
+  const statePrimary = document.getElementById("state-primary");
+  const stateSecondary = document.getElementById("state-secondary");
+  const stateTertiary = document.getElementById("state-tertiary");
   const touchButtons = [...document.querySelectorAll("[data-control]")];
   const throttleControl = document.getElementById("train-throttle");
   const brakeControl = document.getElementById("train-brake");
@@ -51,6 +60,7 @@
   const TRAIN_ROLLING_RESISTANCE = 48;
   const TRAIN_COLLISION_CLEARANCE = 28;
   const SAFETY_PENALTY_MINUTES = 1;
+  const MAX_ATTEMPT_PENALTIES = 5;
   const CLOCK_START_MINUTES = 8 * 60 + 40;
   const GAME_MINUTE_MS = 5000;
   const levels = [
@@ -421,10 +431,125 @@
   let jumpQueued = false;
   let signalOverrides = {};
   let signalHitAreas = [];
+  let lastPenaltyReason = "";
   let lastTime = 0;
   let elapsed = 0;
   let lastScheduleMinute = -1;
   let lastScheduleRefreshMs = -Infinity;
+
+  function setStateAction(button, label, action, hidden = false) {
+    button.textContent = label;
+    button.onclick = action;
+    button.hidden = hidden;
+  }
+
+  function updateStateControls() {
+    const locked = state !== "playing";
+    pauseButton.disabled = state === "won" || state === "gameover";
+    pauseButton.textContent = state === "paused" ? "▶ Resume" : "Ⅱ Pause";
+    pauseButton.setAttribute("aria-label", state === "paused" ? "Resume game" : "Pause game");
+    throttleControl.disabled = locked;
+    brakeControl.disabled = locked;
+    document.getElementById("horn-button").disabled = locked;
+    const platformSelect = document.getElementById("platform-select");
+    const assignButton = document.getElementById("assign-platform");
+    if (platformSelect) platformSelect.disabled = locked;
+    if (assignButton) assignButton.disabled = locked;
+    touchButtons.forEach(button => { button.disabled = locked; });
+  }
+
+  function renderGameStateOverlay() {
+    const active = state !== "playing";
+    gameStateOverlay.hidden = !active;
+    updateStateControls();
+    if (!active) return;
+
+    const attemptPenalties = levelAttempt
+      ? penaltyCount - levelAttempt.penaltyCountAtStart
+      : penaltyCount;
+    stateSummary.textContent = `Score ${score} · Penalties this attempt ${attemptPenalties}/${MAX_ATTEMPT_PENALTIES}`;
+    if (state === "paused") {
+      stateKicker.textContent = "GAME PAUSED";
+      stateTitle.textContent = "Take a breather";
+      stateMessage.textContent = "The station clock, trains, and level progress are paused.";
+      setStateAction(statePrimary, "Resume", resumeGame);
+      setStateAction(stateSecondary, "Restart Level", () => startLevel(levelIndex));
+      setStateAction(stateTertiary, "Main Menu", returnToMainMenu);
+    } else if (state === "won") {
+      const campaignVictory = levelIndex === levels.length - 1;
+      stateKicker.textContent = campaignVictory ? "CAMPAIGN COMPLETE" : "STATION OBJECTIVE CLEARED";
+      stateTitle.textContent = campaignVictory ? "Victory!" : "Level Complete!";
+      stateMessage.textContent = campaignVictory
+        ? "All three stations are complete. What a journey!"
+        : `${levels[levelIndex + 1].name} is unlocked and ready for your next trip.`;
+      setStateAction(statePrimary, campaignVictory ? "Play Campaign Again" : "Continue to Next Level", () =>
+        startLevel(campaignVictory ? 0 : levelIndex + 1));
+      setStateAction(stateSecondary, "Replay Level", () => startLevel(levelIndex));
+      setStateAction(stateTertiary, "Main Menu", returnToMainMenu);
+    } else {
+      stateKicker.textContent = "RUN ENDED";
+      stateTitle.textContent = "Game Over";
+      stateMessage.textContent = `You reached the ${MAX_ATTEMPT_PENALTIES}-penalty limit. Last incident: ${lastPenaltyReason || "safety limit reached"}.`;
+      setStateAction(statePrimary, "Retry Level", () => startLevel(levelIndex));
+      setStateAction(stateSecondary, "Main Menu", returnToMainMenu);
+      setStateAction(stateTertiary, "", () => {}, true);
+    }
+  }
+
+  function pauseGame() {
+    if (state !== "playing") return;
+    state = "paused";
+    keys.left = keys.right = keys.jump = keys.accelerate = keys.trainBrake = keys.horn = false;
+    jumpQueued = false;
+    throttleControl.value = "0";
+    brakeControl.value = "0";
+    updateDriveDisplay();
+    stopBackgroundMusic();
+    if (audioContext) engineGain.gain.setTargetAtTime(0, audioContext.currentTime, .08);
+    renderGameStateOverlay();
+  }
+
+  function resumeGame() {
+    if (state !== "paused") return;
+    state = "playing";
+    lastTime = 0;
+    renderGameStateOverlay();
+    startBackgroundMusic();
+  }
+
+  function togglePause() {
+    if (state === "playing") pauseGame();
+    else if (state === "paused") resumeGame();
+  }
+
+  function endGame() {
+    if (state !== "playing") return;
+    state = "gameover";
+    keys.left = keys.right = keys.jump = keys.accelerate = keys.trainBrake = keys.horn = false;
+    jumpQueued = false;
+    throttleControl.value = "0";
+    brakeControl.value = "0";
+    trainVelocity = 0;
+    trainBrakeVisual = 0;
+    updateDriveDisplay();
+    if (audioContext) engineGain.gain.setTargetAtTime(0, audioContext.currentTime, .08);
+    stopBackgroundMusic();
+    message.textContent = "Game over — restart this station to try again.";
+    announceStation(`Game over at ${level.name}. Restart the station to try again.`);
+    renderGameStateOverlay();
+  }
+
+  function returnToMainMenu() {
+    keys.left = keys.right = keys.jump = keys.accelerate = keys.trainBrake = keys.horn = false;
+    jumpQueued = false;
+    throttleControl.value = "0";
+    brakeControl.value = "0";
+    stopBackgroundMusic();
+    if (audioContext) engineGain.gain.setTargetAtTime(0, audioContext.currentTime, .08);
+    document.body.classList.add("menu-open");
+    mainMenu.classList.remove("is-hidden");
+    requestAnimationFrame(() => mainMenu.classList.remove("is-leaving"));
+  }
 
   function startLevel(index) {
     if (!Number.isInteger(index) || index < 0 || index >= levels.length || index > progression.unlockedLevel) return;
@@ -443,6 +568,7 @@
     lastHudSecond = -1;
     signalOverrides = {};
     signalHitAreas = [];
+    lastPenaltyReason = "";
     switchOperationsUsed = 0;
     safetyIncidentCount = 0;
     safetyPenaltyMinutes = 0;
@@ -459,8 +585,8 @@
     trainStopX = assignedPlatform.stopX;
     trainRoute = findTrackRoute(assignedPlatform.track);
     resetTrainMovement();
-    keys.accelerate = false;
-    keys.trainBrake = false;
+    keys.left = keys.right = keys.jump = keys.accelerate = keys.trainBrake = keys.horn = false;
+    jumpQueued = false;
     throttleControl.value = "0";
     brakeControl.value = "0";
     lastScheduleMinute = -1;
@@ -483,6 +609,8 @@
     renderScheduleBoard();
     updateScheduleTimes();
     initializeTutorial();
+    renderGameStateOverlay();
+    if (!document.body.classList.contains("menu-open")) startBackgroundMusic();
   }
 
   function updateLevelPicker() {
@@ -703,6 +831,7 @@
   }
 
   function assignSelectedPlatform() {
+    if (state === "paused" || state === "gameover") return;
     const selectedId = document.getElementById("platform-select").value;
     const platform = level.railway.platforms.find(item => item.id === selectedId);
     const note = document.getElementById("dispatch-note");
@@ -874,6 +1003,7 @@
   }
 
   function applyPenalty(reason, scheduleMinutes = 0) {
+    lastPenaltyReason = reason;
     score -= MISTAKE_PENALTY_POINTS;
     penaltyCount++;
     penaltyPointTotal += MISTAKE_PENALTY_POINTS;
@@ -884,10 +1014,12 @@
     note.classList.add("is-warning");
     if (scheduleMinutes > 0) updateSafetyReadout();
     updateScheduleTimes();
+    if (levelAttempt && state === "playing" &&
+      penaltyCount - levelAttempt.penaltyCountAtStart >= MAX_ATTEMPT_PENALTIES) endGame();
   }
 
   function updateScheduleProgress() {
-    if (document.body.classList.contains("menu-open")) return;
+    if (document.body.classList.contains("menu-open") || state !== "playing") return;
     const progress = levelProgress[levelIndex];
     const scheduleMs = getEffectiveScheduleMs();
     const arrivalDeadlineMs = getArrivalDeadlineMs();
@@ -900,6 +1032,7 @@
       levelAttempt.arrivalDeadlineMissed = true;
       applyPenalty(`Arrival deadline missed for ${currentPlatformId}`);
       announceStation(`${level.train.id} is delayed. The arrival deadline has passed.`);
+      if (state !== "playing") return;
     }
 
     for (const traffic of getTrafficMotions()) {
@@ -909,6 +1042,7 @@
         levelAttempt.lateDepartureIds.add(traffic.id);
         applyPenalty(`Departure deadline missed for ${traffic.id}`);
         announceStation(`${traffic.id} departure is delayed.`);
+        if (state !== "playing") return;
       }
     }
 
@@ -930,6 +1064,7 @@
           levelAttempt.lateDepartureIds.add(traffic.id);
           applyPenalty(`Departure deadline missed for ${traffic.id}`);
           announceStation(`${traffic.id} departure is delayed.`);
+          if (state !== "playing") return;
         }
         progress.departureCompletedIds.add(traffic.id);
         completedSchedules++;
@@ -985,6 +1120,7 @@
     note.textContent = saved
       ? `${perfect ? "Perfect objective" : "Objective"} cleared · best level score ${progression.bestScores[levelIndex]}${reward ? ` · +${reward} bonus points` : ""}. Progress saved.`
       : "Objective complete, but progress could not be saved. Check browser storage settings.";
+    renderGameStateOverlay();
   }
 
   function initializeTutorial() {
@@ -1275,6 +1411,7 @@
   }
 
   canvas.addEventListener("click", event => {
+    if (state !== "playing" || document.body.classList.contains("menu-open")) return;
     const point = canvasSignalPoint(event);
     const target = getSignalHit(point.x, point.y);
     if (!target) return;
@@ -1334,6 +1471,13 @@
 
   function setKey(event, pressed) {
     const key = event.key.toLowerCase();
+    if ((key === "p" || key === "escape") && pressed && !event.repeat &&
+      !document.body.classList.contains("menu-open")) {
+      event.preventDefault();
+      togglePause();
+      return;
+    }
+    if (state !== "playing" || document.body.classList.contains("menu-open")) return;
     if (["arrowleft", "arrowright", "arrowup", " ", "a", "d", "w"].includes(key)) event.preventDefault();
     if (key === "h") {
       if (pressed && !keys.horn) playTrainHorn();
@@ -1355,6 +1499,7 @@
     keys.left = keys.right = keys.jump = false;
     keys.accelerate = keys.trainBrake = false;
     keys.horn = false;
+    jumpQueued = false;
     throttleControl.value = "0";
     brakeControl.value = "0";
     if (audioContext) engineGain.gain.setTargetAtTime(0, audioContext.currentTime, .08);
@@ -1364,6 +1509,7 @@
     updateScheduleTimes();
   });
   brakeControl.addEventListener("input", updateDriveDisplay);
+  pauseButton.addEventListener("click", togglePause);
   restartButton.addEventListener("click", () => startLevel(levelIndex));
   levelButtons.forEach(button => button.addEventListener("click", () => {
     startLevel(Number(button.dataset.level));
@@ -1374,6 +1520,8 @@
 
   document.getElementById("play-game").addEventListener("click", () => {
     ensureAudioContext();
+    if (state === "paused") resumeGame();
+    else if (state === "won" || state === "gameover") startLevel(levelIndex);
     startBackgroundMusic();
     announceStationWelcome();
     document.body.classList.remove("menu-open");
@@ -1381,17 +1529,7 @@
     window.setTimeout(() => mainMenu.classList.add("is-hidden"), 560);
   });
 
-  document.getElementById("back-menu").addEventListener("click", () => {
-    keys.left = keys.right = keys.jump = false;
-    keys.accelerate = keys.trainBrake = false;
-    throttleControl.value = "0";
-    brakeControl.value = "0";
-    stopBackgroundMusic();
-    if (audioContext) engineGain.gain.setTargetAtTime(0, audioContext.currentTime, .08);
-    document.body.classList.add("menu-open");
-    mainMenu.classList.remove("is-hidden");
-    requestAnimationFrame(() => mainMenu.classList.remove("is-leaving"));
-  });
+  document.getElementById("back-menu").addEventListener("click", returnToMainMenu);
 
   const menuPanels = {
     instructions: {
@@ -1482,9 +1620,8 @@
   });
 
   function update(dt) {
-    if (document.body.classList.contains("menu-open")) return;
+    if (document.body.classList.contains("menu-open") || state !== "playing") return;
     gameElapsedMs += dt * 16.67;
-    if (state !== "playing") return;
     updateTrain(dt);
     updateEngineSound();
     updateDriveDisplay();
@@ -2449,25 +2586,15 @@
     drawTickets();
     drawPlayer();
     ctx.restore();
-    if (state === "won") {
-      ctx.fillStyle = "#132b3b99";
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
-      roundedRect(250, 190, 460, 145, 18, "#fffdf4");
-      ctx.textAlign = "center";
-      ctx.fillStyle = "#203d51";
-      ctx.font = "800 27px 'DM Sans', sans-serif";
-      ctx.fillText(levelIndex === levels.length - 1 ? "Campaign complete!" : "Station objective cleared!", WIDTH / 2, 244);
-      ctx.fillStyle = "#66808c";
-      ctx.font = "14px 'DM Sans', sans-serif";
-      ctx.fillText(levelIndex === levels.length - 1 ? "All three stations are complete." : `Level ${levelIndex + 2} is unlocked.`, WIDTH / 2, 278);
-      ctx.textAlign = "start";
-    }
   }
 
   function frame(time) {
-    const dt = Math.min(2, (time - (lastTime || time)) / 16.67);
+    const frameDeltaMs = lastTime ? Math.max(0, time - lastTime) : 0;
+    const dt = Math.min(2, frameDeltaMs / 16.67);
     lastTime = time;
-    elapsed = time;
+    if (state === "playing" && !document.body.classList.contains("menu-open")) {
+      elapsed += Math.min(frameDeltaMs, 33.34);
+    }
     update(dt);
     updateScheduleProgress();
     const scheduleMs = getEffectiveScheduleMs();
