@@ -297,21 +297,58 @@
   }
 
   function drawStation() {
-    ctx.fillStyle = levelIndex === 2 ? "#33415d" : "#e8eadc";
-    ctx.fillRect(0, FLOOR, level.width, HEIGHT - FLOOR);
-    ctx.fillStyle = levelIndex === 2 ? "#657187" : "#b9b9a7";
-    ctx.fillRect(0, FLOOR, level.width, 8);
-    ctx.fillStyle = "#4d5960";
-    ctx.fillRect(0, FLOOR + 34, level.width, 6);
-    ctx.fillStyle = "#89908a";
-    for (let x = 0; x < level.width; x += 56) ctx.fillRect(x, FLOOR + 28, 30, 2);
+    const night = levelIndex === 2;
+    ctx.fillStyle = night ? "#29364f" : "#554f4b";
+    ctx.fillRect(0, FLOOR + 28, level.width, HEIGHT - FLOOR - 28);
+    ctx.fillStyle = night ? "#39445b" : "#716a5f";
+    for (let x = 0; x < level.width; x += 40) {
+      ctx.fillRect(x, FLOOR + 29, 22, HEIGHT - FLOOR - 29);
+      ctx.fillStyle = night ? "#657083" : "#8a8171";
+      ctx.fillRect(x + 2, FLOOR + 31, 2, HEIGHT - FLOOR - 31);
+      ctx.fillStyle = night ? "#39445b" : "#716a5f";
+    }
+
+    for (let x = -30; x < level.width + 30; x += 48) {
+      ctx.fillStyle = night ? "#c1b9a5" : "#8e8477";
+      ctx.fillRect(x, FLOOR + 34, 9, 39);
+      ctx.fillStyle = night ? "#e1dac6" : "#b6aa95";
+      ctx.fillRect(x + 1, FLOOR + 35, 2, 36);
+    }
+    for (const railY of [FLOOR + 40, FLOOR + 67]) {
+      const rail = ctx.createLinearGradient(0, railY, 0, railY + 6);
+      rail.addColorStop(0, night ? "#d4d7d2" : "#dad4c7");
+      rail.addColorStop(.45, night ? "#777f87" : "#777b7a");
+      rail.addColorStop(1, night ? "#444d5e" : "#535b5c");
+      ctx.fillStyle = rail;
+      ctx.fillRect(0, railY, level.width, 6);
+      ctx.fillStyle = "#ffffff55";
+      ctx.fillRect(0, railY, level.width, 1);
+    }
+
+    ctx.fillStyle = night ? "#48536a" : "#d3d0c0";
+    ctx.fillRect(0, FLOOR, level.width, 29);
+    ctx.fillStyle = night ? "#c5a77c" : "#f1d7a1";
+    ctx.fillRect(0, FLOOR, level.width, 5);
+    ctx.fillStyle = night ? "#907c65" : "#bdad8e";
+    for (let x = 0; x < level.width; x += 54) {
+      ctx.fillRect(x, FLOOR + 7, 1, 21);
+      ctx.fillStyle = night ? "#647087" : "#e0dccd";
+      ctx.fillRect(x + 2, FLOOR + 8, 49, 18);
+      ctx.fillStyle = night ? "#907c65" : "#bdad8e";
+    }
+    ctx.fillStyle = night ? "#f0ca82" : "#f4c66d";
+    ctx.fillRect(0, FLOOR + 6, level.width, 3);
+    for (let x = 8; x < level.width; x += 35) {
+      ctx.fillStyle = night ? "#5d6270" : "#c2a979";
+      ctx.fillRect(x, FLOOR + 10, 14, 3);
+    }
 
     for (let x = 90; x < level.width - 210; x += 270) {
-      roundedRect(x, FLOOR - 20, 72, 10, 4, "#8d7465");
-      roundedRect(x + 5, FLOOR - 31, 62, 15, 5, "#d5a77e");
+      roundedRect(x, FLOOR - 20, 72, 10, 4, night ? "#655a56" : "#8d7465");
+      roundedRect(x + 5, FLOOR - 31, 62, 15, 5, night ? "#937b68" : "#d5a77e");
       roundedRect(x + 11, FLOOR - 16, 5, 16, 2, "#6f6256");
       roundedRect(x + 57, FLOOR - 16, 5, 16, 2, "#6f6256");
-      ctx.fillStyle = "#5ba48d";
+      ctx.fillStyle = night ? "#91a17d" : "#5ba48d";
       ctx.beginPath();
       ctx.arc(x + 34, FLOOR - 39, 8, Math.PI, 0);
       ctx.fill();
@@ -321,6 +358,124 @@
       roundedRect(platform.x, platform.y, platform.w, HEIGHT - platform.y, 3, levelIndex === 2 ? "#667189" : "#acb4aa");
       ctx.fillStyle = level.accent;
       ctx.fillRect(platform.x, platform.y, platform.w, 7);
+    }
+
+    drawPlatformLights();
+    drawSignals();
+  }
+
+  function drawTrees() {
+    const night = levelIndex === 2;
+    for (let x = 145; x < level.width; x += 360) {
+      const height = 47 + ((x / 360) % 3) * 8;
+      ctx.fillStyle = night ? "#574f61" : "#725d4b";
+      ctx.fillRect(x + 15, FLOOR - height + 12, 8, height);
+      ctx.fillStyle = night ? "#43566a" : "#5a8b70";
+      for (const [ox, oy, radius] of [[0, 0, 20], [18, -10, 22], [34, 1, 18], [15, 12, 20]]) {
+        ctx.beginPath();
+        ctx.arc(x + ox + 15, FLOOR - height + oy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = night ? "#8d9b8a" : "#a8c68b";
+      ctx.globalAlpha = .5;
+      ctx.beginPath();
+      ctx.arc(x + 9, FLOOR - height - 1, 5, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
+    }
+  }
+
+  function drawStationBuildings() {
+    const night = levelIndex === 2;
+    for (let x = 300; x < level.width; x += 780) {
+      const wall = night ? "#47536b" : "#c6b99f";
+      roundedRect(x, 245, 300, 210, 8, wall);
+      ctx.fillStyle = night ? "#69758a" : "#e1d3b6";
+      ctx.fillRect(x + 9, 254, 282, 5);
+      ctx.fillStyle = night ? "#354259" : "#9c8b73";
+      ctx.beginPath();
+      ctx.moveTo(x - 15, 250);
+      ctx.lineTo(x + 35, 211);
+      ctx.lineTo(x + 268, 211);
+      ctx.lineTo(x + 315, 250);
+      ctx.closePath();
+      ctx.fill();
+
+      for (let i = 0; i < 5; i++) {
+        const wx = x + 24 + i * 53;
+        roundedRect(wx, 277, 36, 61, 17, night ? "#f0cf91" : "#738f8a");
+        roundedRect(wx + 4, 281, 28, 53, 14, night ? "#8b9a9b" : "#b7d5c7");
+        ctx.fillStyle = "#fff4d080";
+        ctx.fillRect(wx + 7, 285, 6, 43);
+      }
+
+      roundedRect(x + 116, 351, 68, 104, 7, night ? "#323f57" : "#88745d");
+      roundedRect(x + 122, 357, 56, 98, 5, night ? "#8b9a9b" : "#9dbab0");
+      ctx.fillStyle = night ? "#f1d29a" : "#e9c987";
+      ctx.fillRect(x + 147, 358, 3, 96);
+
+      ctx.fillStyle = night ? "#eee0bf" : "#f4e8d0";
+      ctx.beginPath();
+      ctx.arc(x + 150, 236, 18, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = night ? "#8c735e" : "#8f8067";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(x + 150, 236, 14, 0, Math.PI * 2);
+      ctx.moveTo(x + 150, 236);
+      ctx.lineTo(x + 150, 226);
+      ctx.moveTo(x + 150, 236);
+      ctx.lineTo(x + 158, 240);
+      ctx.stroke();
+      ctx.fillStyle = night ? "#f3d9a1" : "#556b6b";
+      ctx.font = "600 8px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(levelIndex === 0 ? "CENTRAL" : levelIndex === 1 ? "BAY ST." : "NIGHT LINE", x + 150, 268);
+      ctx.textAlign = "start";
+    }
+  }
+
+  function drawPlatformLights() {
+    const night = levelIndex === 2;
+    for (let x = 375; x < level.width; x += 430) {
+      const flicker = .86 + Math.sin(elapsed / 470 + x) * .08;
+      if (night) {
+        const glow = ctx.createRadialGradient(x + 23, 279, 2, x + 23, 279, 78);
+        glow.addColorStop(0, `rgba(255, 223, 157, ${.2 * flicker})`);
+        glow.addColorStop(1, "rgba(255, 223, 157, 0)");
+        ctx.fillStyle = glow;
+        ctx.fillRect(x - 55, 205, 160, 155);
+      }
+      roundedRect(x, 270, 5, FLOOR - 270, 2, night ? "#b1a181" : "#667a7c");
+      roundedRect(x - 8, 267, 23, 5, 2, night ? "#b1a181" : "#667a7c");
+      roundedRect(x - 12, 263, 31, 8, 4, night ? "#3d4c61" : "#516c70");
+      ctx.fillStyle = night ? `rgba(255, 225, 172, ${flicker})` : "#fff3c9";
+      ctx.beginPath();
+      ctx.ellipse(x + 3, 270, 8, 3, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#ffffff88";
+      ctx.fillRect(x + 2, 276, 1, FLOOR - 278);
+    }
+  }
+
+  function drawSignals() {
+    for (let x = 570; x < level.width; x += 620) {
+      const green = Math.sin(elapsed / 1800 + x) > -.15;
+      const activeColor = green ? "#72e0a0" : "#ff746e";
+      const glow = ctx.createRadialGradient(x + 5, 363, 1, x + 5, 363, 22);
+      glow.addColorStop(0, green ? "#72e0a088" : "#ff746e88");
+      glow.addColorStop(1, "#00000000");
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 18, 340, 46, 48);
+      roundedRect(x, 381, 9, FLOOR - 381, 2, "#45515a");
+      roundedRect(x - 6, 345, 21, 45, 5, "#303b45");
+      roundedRect(x - 3, 348, 15, 16, 4, green ? "#59494a" : activeColor);
+      roundedRect(x - 3, 369, 15, 16, 4, green ? activeColor : "#50484b");
+      ctx.fillStyle = "#ffffffa8";
+      ctx.fillRect(x, 350, 2, 7);
+      ctx.fillRect(x, 371, 2, 7);
+      ctx.fillStyle = "#9c8e79";
+      ctx.fillRect(x - 3, FLOOR - 2, 16, 2);
     }
   }
 
@@ -402,6 +557,8 @@
     drawBackground();
     ctx.save();
     ctx.translate(-cameraX, 0);
+    drawStationBuildings();
+    drawTrees();
     drawStation();
     drawTrain();
     drawTickets();
