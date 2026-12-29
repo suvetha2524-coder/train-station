@@ -60,7 +60,7 @@
       accent: "#48b49a",
       width: 1420,
       objective: { description: "Collect every ticket, safely stop the arrival, and let the city departure clear.", requireDepartures: true, completionReward: 300, perfectBonus: 100 },
-      train: { id: "PE-104", destination: "Pinewood Central", direction: -1, speed: 360, maxKmh: 118, body: "#d96f58", roof: "#f0c385", stripe: "#f2c875", window: "#b9e2dd", trim: "#314e60", style: "city" },
+      train: { id: "PE-104", destination: "Pinewood Central", priority: 1, direction: -1, speed: 360, maxKmh: 118, body: "#d96f58", roof: "#f0c385", stripe: "#f2c875", window: "#b9e2dd", trim: "#314e60", style: "city" },
       railway: {
         blockLength: 420,
         tracks: [{ id: "T1", name: "LOCAL", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }],
@@ -77,16 +77,16 @@
       sky: "#b8dff0",
       accent: "#5c9fc0",
       width: 1540,
-      objective: { description: "Collect every ticket, receive your train safely, and clear both harbor departures.", requireDepartures: true, completionReward: 600, perfectBonus: 200 },
-      train: { id: "BAY-208", destination: "Cedar Bay", direction: 1, speed: 300, maxKmh: 96, body: "#328ba6", roof: "#d3e6d9", stripe: "#f1c276", window: "#b8e4e6", trim: "#254f64", style: "harbor" },
+      objective: { description: "Collect every ticket, receive the priority train by its platform deadline, and clear both harbor departures on time.", requireDepartures: true, completionReward: 600, perfectBonus: 200 },
+      train: { id: "BAY-208", destination: "Cedar Bay", priority: 2, direction: 1, speed: 300, maxKmh: 96, body: "#328ba6", roof: "#d3e6d9", stripe: "#f1c276", window: "#b8e4e6", trim: "#254f64", style: "harbor" },
       railway: {
         blockLength: 420,
         tracks: [{ id: "T1", name: "NORTH", y: 466 }, { id: "T2", name: "MAIN", y: 488 }, { id: "T3", name: "BAY", y: 510 }, { id: "T4", name: "DOCK", y: 532 }],
         platforms: [
-          { id: "P1", track: "T1", x: 120, stopX: 690, label: "NORTH LOCAL" },
-          { id: "P2", track: "T2", x: 460, stopX: 980, label: "HARBOR MAIN" },
-          { id: "P3", track: "T3", x: 830, stopX: 1240, label: "BAY EXPRESS" },
-          { id: "P4", track: "T4", x: 1150, stopX: 1510, label: "DOCK FREIGHT" }
+          { id: "P1", track: "T1", x: 120, stopX: 690, label: "NORTH LOCAL", arrivalDeadlineMs: 9000 },
+          { id: "P2", track: "T2", x: 460, stopX: 980, label: "HARBOR MAIN", arrivalDeadlineMs: 12000 },
+          { id: "P3", track: "T3", x: 830, stopX: 1240, label: "BAY EXPRESS", arrivalDeadlineMs: 17000 },
+          { id: "P4", track: "T4", x: 1150, stopX: 1510, label: "DOCK FREIGHT", arrivalDeadlineMs: 22000 }
         ],
         defaultPlatform: "P2",
         junctions: [
@@ -96,8 +96,8 @@
         ],
         switchLimit: 4,
         traffic: [
-          { id: "BAY-17", destination: "Old Lighthouse", route: ["T2", "T3"], x: 1000, width: 210, direction: 1, speed: 470, departAfter: 3500, body: "#d58b62" },
-          { id: "BAY-29", destination: "Saltworks Pier", route: ["T4"], x: 900, width: 190, direction: 1, speed: 520, departAfter: 9000, body: "#718b70" }
+          { id: "BAY-17", destination: "Old Lighthouse", priority: 2, route: ["T2", "T3"], x: 1000, width: 210, direction: 1, speed: 470, departAfter: 3500, deadlineMs: 12000, body: "#d58b62" },
+          { id: "BAY-29", destination: "Saltworks Pier", priority: 1, route: ["T4"], x: 900, width: 190, direction: 1, speed: 520, departAfter: 9000, deadlineMs: 18000, body: "#718b70" }
         ]
       },
       platforms: [{ x: 175, y: 365, w: 130 }, { x: 390, y: 315, w: 125 }, { x: 610, y: 365, w: 155 }, { x: 865, y: 305, w: 145 }, { x: 1090, y: 360, w: 130 }],
@@ -109,7 +109,7 @@
       accent: "#d48fda",
       width: 1900,
       objective: { description: "Collect every ticket and dispatch both express services; meet the arrival deadline for a perfect-clear bonus.", requireDepartures: true, completionReward: 1000, perfectBonus: 400 },
-      train: { id: "NLX-303", destination: "Silver Falls", direction: -1, speed: 500, maxKmh: 160, body: "#7564a7", roof: "#d3b8df", stripe: "#f0cf87", window: "#d7e4f0", trim: "#3d4165", style: "moonlight" },
+      train: { id: "NLX-303", destination: "Silver Falls", priority: 3, direction: -1, speed: 500, maxKmh: 160, body: "#7564a7", roof: "#d3b8df", stripe: "#f0cf87", window: "#d7e4f0", trim: "#3d4165", style: "moonlight" },
       railway: {
         blockLength: 420,
         tracks: [{ id: "T1", name: "NORTH", y: 466 }, { id: "T2", name: "EXPRESS", y: 488 }, { id: "T3", name: "VALLEY", y: 510 }, { id: "T4", name: "RIDGE", y: 532 }],
@@ -127,8 +127,8 @@
         ],
         switchLimit: 3,
         traffic: [
-          { id: "EXP-67", destination: "Moon Valley", route: ["T3"], x: 850, width: 190, direction: -1, speed: 650, departAfter: 4000, deadlineMs: 8000, body: "#7891b4" },
-          { id: "EXP-84", destination: "Silver Terminal", route: ["T4"], x: 520, width: 190, direction: -1, speed: 600, departAfter: 8500, deadlineMs: 15000, body: "#d483a7" }
+          { id: "EXP-67", destination: "Moon Valley", priority: 3, route: ["T3"], x: 850, width: 190, direction: -1, speed: 650, departAfter: 4000, deadlineMs: 8000, body: "#7891b4" },
+          { id: "EXP-84", destination: "Silver Terminal", priority: 2, route: ["T4"], x: 520, width: 190, direction: -1, speed: 600, departAfter: 8500, deadlineMs: 15000, body: "#d483a7" }
         ]
       },
       platforms: [{ x: 200, y: 370, w: 135 }, { x: 420, y: 310, w: 130 }, { x: 645, y: 355, w: 140 }, { x: 875, y: 295, w: 130 }, { x: 1095, y: 350, w: 145 }, { x: 1300, y: 315, w: 110 }],
@@ -240,6 +240,7 @@
   let lastTime = 0;
   let elapsed = 0;
   let lastScheduleMinute = -1;
+  let lastScheduleRefreshMs = -Infinity;
 
   function startLevel(index) {
     if (!Number.isInteger(index) || index < 0 || index >= levels.length || index > progression.unlockedLevel) return;
@@ -249,6 +250,8 @@
     levelAttempt = {
       arrivalDeadlineMissed: false,
       lateDepartureIds: new Set(),
+      arrivalTimeMs: null,
+      departureTimesMs: new Map(),
       scoreAtStart: score,
       penaltyCountAtStart: penaltyCount
     };
@@ -277,6 +280,7 @@
     throttleControl.value = "0";
     brakeControl.value = "0";
     lastScheduleMinute = -1;
+    lastScheduleRefreshMs = -Infinity;
     player = { x: 52, y: FLOOR - PLAYER_H, vx: 0, vy: 0, grounded: true, facing: 1 };
     tickets = level.tickets.map(([x, y]) => ({ x, y, collected: false }));
     cameraX = 0;
@@ -339,6 +343,15 @@
     return `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`;
   }
 
+  function getPriorityLabel(priority = 1) {
+    return priority >= 3 ? "EXPRESS PRIORITY" : priority === 2 ? "PRIORITY" : "STANDARD";
+  }
+
+  function formatScheduleCountdown(milliseconds) {
+    const seconds = Math.ceil(Math.max(0, milliseconds) / 1000);
+    return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+  }
+
   function updateObjectiveDisplay() {
     if (!level || !levelAttempt || !tickets) return;
     const departures = getTrafficMotions();
@@ -363,18 +376,18 @@
   }
 
   function isPlatformAvailable(platform) {
-    const stopLeft = level.train.direction > 0 ? platform.stopX - TRAIN_WIDTH : platform.stopX;
-    const blocks = blocksForSegment({ track: platform.track, start: stopLeft, end: stopLeft + TRAIN_WIDTH });
-    const occupied = getOccupiedRailBlocks();
-    return blocks.every(block => !occupied.has(block));
+    return getPlatformConflictInfo(platform).length === 0;
   }
 
   function renderScheduleBoard() {
     const trafficServices = getTrafficServices();
     const platforms = level.railway.platforms.map(platform => {
-      const available = isPlatformAvailable(platform);
+      const conflicts = getPlatformConflictInfo(platform);
+      const available = conflicts.length === 0;
       const selected = platform.id === currentPlatformId;
-      const stateLabel = selected ? "ASSIGNED" : available ? "AVAILABLE" : "OCCUPIED";
+      const conflictIds = conflicts.map(conflict => conflict.id).join("+");
+      const stateLabel = selected ? available ? "ASSIGNED" : `HELD · ${conflictIds}` :
+        available ? "AVAILABLE" : `OCCUPIED · ${conflictIds}`;
       return `<option value="${platform.id}" data-platform="${platform.id}" ${selected ? "selected" : ""} ${!available && !selected ? "disabled" : ""}>${platform.id} · ${platform.track} — ${stateLabel}</option>`;
     }).join("");
     const departureRows = trafficServices.map(traffic => {
@@ -384,16 +397,16 @@
         ? `<span class="schedule-status">DUE BY ${formatClock(CLOCK_START_MINUTES + Math.ceil(traffic.deadlineMs / GAME_MINUTE_MS))}</span>`
         : "";
       return `<tr>
-        <td><span class="service-id departing">${traffic.id}</span><span class="schedule-status">DEPARTING SERVICE</span></td>
+        <td><span class="service-id departing">${traffic.id}</span><span class="priority-badge priority-${traffic.priority || 1}">${getPriorityLabel(traffic.priority)}</span><span class="schedule-status">DEPARTING SERVICE</span></td>
         <td><span class="service-destination">${traffic.destination}</span></td>
         <td><span class="schedule-time">${formatClock(CLOCK_START_MINUTES)}</span><span class="schedule-status">AT STATION</span></td>
-        <td><span class="schedule-time" id="traffic-departure-${traffic.id}">${formatClock(departureTime)}</span><span class="schedule-status" id="traffic-status-${traffic.id}">READY TO DEPART</span>${deadline}</td>
+        <td><span class="schedule-time" id="traffic-departure-${traffic.id}">${formatClock(departureTime)}</span><span class="schedule-status traffic-status" id="traffic-status-${traffic.id}">SCHEDULED</span>${deadline}</td>
         <td><span class="schedule-time">${trafficPlatform ? `${trafficPlatform.id} · ${traffic.route[0]}` : traffic.route[0]}</span></td>
       </tr>`;
     }).join("");
     serviceBoard.innerHTML = `
       <tr class="service-row-arriving">
-        <td><span class="service-id">${level.train.id}</span><span class="schedule-status">ARRIVING SERVICE</span></td>
+        <td><span class="service-id">${level.train.id}</span><span class="priority-badge priority-${level.train.priority || 1}">${getPriorityLabel(level.train.priority)}</span><span class="schedule-status">ARRIVING SERVICE</span></td>
         <td><span class="service-destination">${level.train.destination}</span></td>
         <td><span class="schedule-time" id="incoming-arrival">--:--</span><span class="schedule-status" id="incoming-status">APPROACHING</span></td>
         <td><span class="schedule-time" id="incoming-departure">--:--</span><span class="schedule-status">PLANNED</span></td>
@@ -406,7 +419,9 @@
   function updateScheduleTimes() {
     if (!level) return;
     const minute = Math.floor(getEffectiveScheduleMs() / GAME_MINUTE_MS);
+    const scheduleMs = getEffectiveScheduleMs();
     lastScheduleMinute = minute;
+    lastScheduleRefreshMs = scheduleMs;
     scheduleClock.textContent = formatClock(CLOCK_START_MINUTES + minute);
 
     const motion = getTrainMotion();
@@ -415,56 +430,90 @@
     const progress = levelProgress[levelIndex];
     const arrivalDeadlineMs = getArrivalDeadlineMs();
     let arrivalMinutes = null;
+    let arrivalEtaMs = null;
     let arrivalStatus = "AWAITING DRIVER";
     if (motion.waiting) {
       arrivalStatus = motion.waiting;
     } else if (trainArrived) {
       arrivalMinutes = nowMinutes;
+      arrivalEtaMs = levelAttempt.arrivalTimeMs ?? scheduleMs;
       arrivalStatus = levelAttempt.arrivalDeadlineMissed ? "LATE ARRIVAL" : "AT PLATFORM";
     } else if (trainVelocity > 1 || activeThrottle > 0) {
       const estimateSpeed = Math.max(trainVelocity, Math.min(level.train.speed * .65, Math.sqrt(2 * TRAIN_ACCELERATION * getDistanceToStop())));
-      arrivalMinutes = nowMinutes + Math.ceil(getDistanceToStop() / Math.max(35, estimateSpeed) * 1000 / GAME_MINUTE_MS);
+      arrivalEtaMs = scheduleMs + getDistanceToStop() / Math.max(35, estimateSpeed) * 1000;
+      arrivalMinutes = nowMinutes + Math.ceil((arrivalEtaMs - scheduleMs) / GAME_MINUTE_MS);
       arrivalStatus = trainVelocity > 1 ? trainBrakeVisual > .1 ? "BRAKING" : "IN MOTION" : "READY TO ROLL";
     }
+    let arrivalDelayMinutes = 0;
+    if (arrivalDeadlineMs !== null) {
+      const delayBasisMs = arrivalEtaMs ?? scheduleMs;
+      arrivalDelayMinutes = Math.max(0, Math.ceil((delayBasisMs - arrivalDeadlineMs) / GAME_MINUTE_MS));
+    }
     if (levelAttempt.arrivalDeadlineMissed && !trainArrived) {
-      arrivalStatus = motion.waiting ? `DEADLINE MISSED · ${motion.waiting}` : "DEADLINE MISSED";
+      arrivalStatus = `DELAYED · +${Math.max(1, arrivalDelayMinutes)} MIN${motion.waiting ? ` · ${motion.waiting}` : ""}`;
     } else if (arrivalMinutes === null && arrivalDeadlineMs !== null && arrivalStatus === "AWAITING DRIVER") {
       arrivalMinutes = CLOCK_START_MINUTES + Math.ceil(arrivalDeadlineMs / GAME_MINUTE_MS);
       arrivalStatus = "DUE BY";
-    } else if (!trainArrived && arrivalDeadlineMs !== null &&
-      arrivalMinutes > CLOCK_START_MINUTES + Math.ceil(arrivalDeadlineMs / GAME_MINUTE_MS)) {
-      arrivalStatus = "AT RISK";
+    } else if (!trainArrived && arrivalDeadlineMs !== null && arrivalDelayMinutes > 0) {
+      arrivalStatus = `AT RISK · +${Math.max(1, arrivalDelayMinutes)} MIN`;
+    }
+    if (trainArrived && arrivalDelayMinutes > 0) {
+      arrivalStatus = `LATE ARRIVAL · +${arrivalDelayMinutes} MIN`;
     }
     document.getElementById("incoming-arrival").textContent = arrivalMinutes === null ? "--:--" : formatClock(arrivalMinutes);
     document.getElementById("incoming-departure").textContent = arrivalMinutes === null ? "--:--" : formatClock(arrivalMinutes + 3);
     const status = document.getElementById("incoming-status");
-    status.textContent = arrivalStatus === "AWAITING DRIVER" ? "AWAITING DEPARTURE" :
-      arrivalStatus === "AT PLATFORM" || arrivalStatus === "LATE ARRIVAL" || arrivalStatus === "AT RISK" ||
-      arrivalStatus === "DUE BY" || arrivalStatus === "DEADLINE MISSED" || arrivalStatus === "IN MOTION" ||
-      arrivalStatus === "BRAKING" || arrivalStatus === "READY TO ROLL" ? arrivalStatus : `HELD · ${arrivalStatus}`;
-    status.classList.toggle("is-holding", motion.waiting || arrivalStatus === "AT RISK" || arrivalStatus === "DEADLINE MISSED" || arrivalStatus === "LATE ARRIVAL");
+    const explicitStatus = ["AWAITING DRIVER", "AT PLATFORM", "LATE ARRIVAL", "AT RISK", "DUE BY", "IN MOTION", "BRAKING", "READY TO ROLL"].includes(arrivalStatus) ||
+      arrivalStatus.startsWith("DELAYED") || arrivalStatus.startsWith("AT RISK ·") || arrivalStatus.startsWith("LATE ARRIVAL ·");
+    status.textContent = arrivalStatus === "AWAITING DRIVER" ? "AWAITING DEPARTURE" : explicitStatus ? arrivalStatus : `HELD · ${arrivalStatus}`;
+    status.classList.toggle("is-holding", motion.waiting || arrivalStatus.startsWith("AT RISK") ||
+      arrivalStatus.startsWith("DELAYED") || arrivalStatus.startsWith("LATE ARRIVAL"));
 
     for (const traffic of getTrafficMotions()) {
       const status = document.getElementById(`traffic-status-${traffic.id}`);
       const late = levelAttempt.lateDepartureIds.has(traffic.id);
+      const deadlineMs = traffic.deadlineMs;
+      const actualDepartureMs = levelAttempt.departureTimesMs.get(traffic.id);
+      const departureEtaMs = actualDepartureMs ?? getTrafficClearanceTimeMs(traffic);
+      const departureTime = document.getElementById(`traffic-departure-${traffic.id}`);
+      departureTime.textContent = formatClock(CLOCK_START_MINUTES + Math.ceil(departureEtaMs / GAME_MINUTE_MS));
+      const delayMinutes = deadlineMs === undefined ? 0 : Math.max(0, Math.ceil(
+        (departureEtaMs - deadlineMs) / GAME_MINUTE_MS
+      ));
+      const departureAtRisk = !progress.departureCompletedIds.has(traffic.id) &&
+        !late && deadlineMs !== undefined && departureEtaMs > deadlineMs;
       status.textContent = progress.departureCompletedIds.has(traffic.id)
-        ? late ? "DEPARTED LATE" : "DEPARTED ON TIME"
-        : traffic.parked ? "READY TO DEPART" : traffic.active ? "DEPARTING" : "DEPARTED";
-      status.classList.toggle("is-holding", late);
+        ? late ? `DEPARTED LATE · +${Math.max(1, delayMinutes)} MIN` : "DEPARTED ON TIME"
+        : late ? `DELAYED · +${Math.max(1, delayMinutes)} MIN`
+          : traffic.parked ? `DUE IN ${formatScheduleCountdown(traffic.departAfter - scheduleMs)}`
+            : departureAtRisk ? `AT RISK · +${Math.max(1, delayMinutes)} MIN`
+            : traffic.active ? "DEPARTING · ON TIME" : "DEPARTED";
+      status.classList.toggle("is-holding", late || departureAtRisk);
     }
 
     const platformState = document.getElementById("platform-state");
     const assigned = level.railway.platforms.find(platform => platform.id === currentPlatformId);
-    const available = isPlatformAvailable(assigned);
-    platformState.textContent = available ? `${assigned.track} clear · route assigned` : `${assigned.track} occupied · train held at signal`;
+    const platformConflicts = getPlatformConflictInfo(assigned);
+    const available = platformConflicts.length === 0;
+    if (available) {
+      platformState.textContent = `${assigned.track} clear · route assigned`;
+    } else {
+      const clearAtMs = Math.max(...platformConflicts.map(conflict => conflict.clearAtMs ?? scheduleMs));
+      const clearAt = formatClock(CLOCK_START_MINUTES + Math.ceil(clearAtMs / GAME_MINUTE_MS));
+      platformState.textContent = `PLATFORM CONFLICT · ${platformConflicts.map(conflict => conflict.id).join(", ")} · CLEAR ~${clearAt}`;
+    }
     platformState.classList.toggle("is-busy", !available);
 
     const select = document.getElementById("platform-select");
     for (const option of select.options) {
       const platform = level.railway.platforms.find(item => item.id === option.dataset.platform);
-      const platformAvailable = isPlatformAvailable(platform);
+      const conflicts = getPlatformConflictInfo(platform);
+      const platformAvailable = conflicts.length === 0;
       option.disabled = !platformAvailable && platform.id !== currentPlatformId;
-      const optionState = platform.id === currentPlatformId ? (platformAvailable ? "ASSIGNED" : "ASSIGNED · HELD") : platformAvailable ? "AVAILABLE" : "OCCUPIED";
+      const conflictNames = conflicts.map(conflict => conflict.id).join("+");
+      const optionState = platform.id === currentPlatformId
+        ? (platformAvailable ? "ASSIGNED" : `HELD · ${conflictNames}`)
+        : platformAvailable ? "AVAILABLE" : `OCCUPIED · ${conflictNames}`;
       option.textContent = `${platform.id} · ${platform.track} — ${optionState}`;
     }
   }
@@ -506,7 +555,7 @@
       awardPoints(ASSIGNMENT_REWARD, `${level.train.id} scheduled on ${platform.id}: +${ASSIGNMENT_REWARD} points.`);
       rewardNotice = ` · +${ASSIGNMENT_REWARD} points`;
     }
-    note.textContent = `${level.train.id} assigned to ${platform.id} · ${platform.track} via ${trainRoute.join(" → ")}${rewardNotice}.`;
+    note.textContent = `${getPriorityLabel(level.train.priority)} ${level.train.id} assigned to ${platform.id} · ${platform.track} via ${trainRoute.join(" → ")}${rewardNotice}.`;
     renderScheduleBoard();
     updateScheduleTimes();
     if (levelIndex === 0 && tutorialStep === 0 && platform.id === "P2") showTutorialStep(1);
@@ -657,8 +706,12 @@
     const progress = levelProgress[levelIndex];
     const scheduleMs = getEffectiveScheduleMs();
     const arrivalDeadlineMs = getArrivalDeadlineMs();
-    if (!trainArrived && !levelAttempt.arrivalDeadlineMissed &&
-      arrivalDeadlineMs !== null && scheduleMs > arrivalDeadlineMs) {
+    if (trainArrived && levelAttempt.arrivalTimeMs === null) {
+      levelAttempt.arrivalTimeMs = scheduleMs;
+    }
+    const arrivalTimeToCompare = levelAttempt.arrivalTimeMs ?? scheduleMs;
+    if (!levelAttempt.arrivalDeadlineMissed &&
+      arrivalDeadlineMs !== null && arrivalTimeToCompare > arrivalDeadlineMs) {
       levelAttempt.arrivalDeadlineMissed = true;
       applyPenalty(`Arrival deadline missed for ${currentPlatformId}`);
     }
@@ -682,6 +735,7 @@
 
     for (const traffic of getTrafficMotions()) {
       if (!traffic.parked && !traffic.active && !progress.departureCompletedIds.has(traffic.id)) {
+        levelAttempt.departureTimesMs.set(traffic.id, scheduleMs);
         const late = levelAttempt.lateDepartureIds.has(traffic.id) ||
           (traffic.deadlineMs !== undefined && scheduleMs > traffic.deadlineMs);
         if (late && !levelAttempt.lateDepartureIds.has(traffic.id)) {
@@ -845,7 +899,8 @@
 
   function getTrafficServices() {
     const services = level.railway.traffic;
-    return Array.isArray(services) ? services : [services];
+    return (Array.isArray(services) ? [...services] : [services]).sort((a, b) =>
+      (b.priority || 1) - (a.priority || 1) || a.departAfter - b.departAfter);
   }
 
   function getTrafficMotion(traffic, lookAheadMs = 0) {
@@ -887,6 +942,48 @@
     const blocks = [];
     for (let block = first; block <= last; block++) blocks.push(`${segment.track}:${block}`);
     return blocks;
+  }
+
+  function getPlatformConflictInfo(platform) {
+    const stopLeft = level.train.direction > 0 ? platform.stopX - TRAIN_WIDTH : platform.stopX;
+    const platformBlocks = new Set(blocksForSegment({
+      track: platform.track,
+      start: stopLeft,
+      end: stopLeft + TRAIN_WIDTH
+    }));
+    const occupied = getOccupiedRailBlocks();
+    const conflicts = new Map();
+    for (const block of platformBlocks) {
+      const trainId = occupied.get(block);
+      if (!trainId) continue;
+      if (!conflicts.has(trainId)) conflicts.set(trainId, new Set());
+      conflicts.get(trainId).add(block);
+    }
+    return [...conflicts].map(([id, blocks]) => ({
+      id,
+      clearAtMs: getPlatformConflictClearanceMs(id, [...blocks])
+    }));
+  }
+
+  function getPlatformConflictClearanceMs(trainId, blocks) {
+    const service = getTrafficServices().find(traffic => traffic.id === trainId);
+    if (!service || !blocks.length) return null;
+    const motion = getTrafficMotion(service);
+    const blockNumbers = blocks.map(block => Number(block.slice(block.lastIndexOf(":") + 1)));
+    const blockLength = level.railway.blockLength;
+    const distanceToClear = service.direction > 0
+      ? Math.max(0, (Math.max(...blockNumbers) + 1) * blockLength - motion.x)
+      : Math.max(0, motion.x + service.width - Math.min(...blockNumbers) * blockLength);
+    const startMs = Math.max(getEffectiveScheduleMs(), service.departAfter);
+    return startMs + distanceToClear / service.speed * 1000;
+  }
+
+  function getTrafficClearanceTimeMs(traffic) {
+    const distanceToClear = traffic.direction > 0
+      ? Math.max(0, level.width - traffic.x)
+      : Math.max(0, traffic.x + traffic.width);
+    const startMs = Math.max(getEffectiveScheduleMs(), traffic.departAfter);
+    return startMs + distanceToClear / traffic.speed * 1000;
   }
 
   function getOccupiedRailBlocks(lookAheadMs = 0) {
@@ -2141,7 +2238,9 @@
     elapsed = time;
     update(dt);
     updateScheduleProgress();
-    if (Math.floor(getEffectiveScheduleMs() / GAME_MINUTE_MS) !== lastScheduleMinute) updateScheduleTimes();
+    const scheduleMs = getEffectiveScheduleMs();
+    if (Math.floor(scheduleMs / GAME_MINUTE_MS) !== lastScheduleMinute ||
+      scheduleMs - lastScheduleRefreshMs >= 250) updateScheduleTimes();
     draw();
     requestAnimationFrame(frame);
   }
