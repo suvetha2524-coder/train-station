@@ -22,6 +22,10 @@
   const hudSchedules = document.getElementById("hud-schedules");
   const hudPenalties = document.getElementById("hud-penalties");
   const hudPenaltyPoints = document.getElementById("hud-penalty-points");
+  const tutorialPanel = document.getElementById("level-tutorial");
+  const tutorialStepLabel = document.getElementById("tutorial-step");
+  const tutorialTitle = document.getElementById("tutorial-title");
+  const tutorialInstruction = document.getElementById("tutorial-instruction");
   const serviceBoard = document.getElementById("service-board");
   const scheduleClock = document.getElementById("schedule-clock");
   const mainMenu = document.getElementById("main-menu");
@@ -54,14 +58,14 @@
       train: { id: "PE-104", destination: "Pinewood Central", direction: -1, speed: 360, maxKmh: 118, body: "#d96f58", roof: "#f0c385", stripe: "#f2c875", window: "#b9e2dd", trim: "#314e60", style: "city" },
       railway: {
         blockLength: 420,
-        tracks: [{ id: "T1", name: "NORTH", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }, { id: "T3", name: "FREIGHT", y: 532 }],
-        platforms: [{ id: "P1", track: "T1", x: 120, stopX: 1370, label: "NORTH LOCAL" }, { id: "P2", track: "T2", x: 630, stopX: 1190, label: "CITY EXPRESS" }, { id: "P3", track: "T3", x: 1050, stopX: 700, label: "FREIGHT LINE" }],
-        defaultPlatform: "P2",
-        junctions: [{ id: "J1", from: "T1", to: "T2", x: 1290 }, { id: "J2", from: "T2", to: "T3", x: 860 }],
-        traffic: { id: "CITY-62", destination: "River Junction", route: ["T2", "T3"], x: 1320, width: 210, direction: -1, speed: 520, departAfter: 1800, body: "#5e9d8d" }
+        tracks: [{ id: "T1", name: "LOCAL", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }],
+        platforms: [{ id: "P1", track: "T1", x: 180, stopX: 1100, label: "LOCAL" }, { id: "P2", track: "T2", x: 570, stopX: 720, label: "CITY PLATFORM" }],
+        defaultPlatform: "P1",
+        junctions: [{ id: "J1", from: "T1", to: "T2", x: 880 }],
+        traffic: { id: "CITY-62", destination: "River Junction", route: ["T2"], x: 100, width: 210, direction: -1, speed: 420, departAfter: 16000, body: "#5e9d8d" }
       },
-      platforms: [{ x: 230, y: 380, w: 145 }, { x: 465, y: 330, w: 155 }, { x: 720, y: 385, w: 145 }, { x: 935, y: 330, w: 145 }],
-      tickets: [[175, 415], [287, 342], [535, 292], [790, 347], [1000, 292], [1130, 415]]
+      platforms: [{ x: 230, y: 380, w: 145 }, { x: 465, y: 330, w: 155 }, { x: 720, y: 385, w: 145 }],
+      tickets: [[175, 415], [287, 342], [535, 292], [790, 347]]
     },
     {
       name: "Harbor-side Halt",
@@ -109,6 +113,12 @@
   const ARRIVAL_REWARD = 250;
   const DEPARTURE_REWARD = 150;
   const MISTAKE_PENALTY_POINTS = 50;
+  const levelOneTutorial = [
+    { title: "Assign the arriving train", instruction: "Choose P2 · City Platform in the service board and press Assign. P1 stays as a simple local track; P2 teaches the J1 connection." },
+    { title: "Learn the signal", instruction: "Click J1 once to turn it red and hold the route. Click it again to return it to green when the path is clear." },
+    { title: "Bring the train in", instruction: "Hold I or the throttle to move. Ease off and brake with K or the brake slider; automatic braking helps it stop at P2." },
+    { title: "Watch the departure", instruction: "CITY-62 is the only departing train. Follow its status on the board; it clears the simple platform track automatically." }
+  ];
 
   const keys = { left: false, right: false, jump: false, accelerate: false, trainBrake: false };
   let levelIndex = 0;
@@ -134,6 +144,9 @@
   let penaltyPointTotal = 0;
   let gameElapsedMs = 0;
   let lastHudSecond = -1;
+  let tutorialDismissed = false;
+  let tutorialStep = 0;
+  let tutorialSignalWasRed = false;
   let cameraX = 0;
   let state = "playing";
   let jumpQueued = false;
@@ -189,6 +202,7 @@
     updateHud();
     renderScheduleBoard();
     updateScheduleTimes();
+    initializeTutorial();
   }
 
   function resetTrainMovement() {
@@ -335,6 +349,7 @@
     note.textContent = `${level.train.id} assigned to ${platform.id} · ${platform.track} via ${trainRoute.join(" → ")}${rewardNotice}.`;
     renderScheduleBoard();
     updateScheduleTimes();
+    if (levelIndex === 0 && tutorialStep === 0 && platform.id === "P2") showTutorialStep(1);
   }
 
   function getDistanceToStop() {
@@ -486,6 +501,7 @@
       progress.arrivalCompleted = true;
       completedSchedules++;
       awardPoints(ARRIVAL_REWARD, `${level.train.id} arrived on platform ${currentPlatformId}: +${ARRIVAL_REWARD} points.`);
+      if (levelIndex === 0 && tutorialStep === 2) showTutorialStep(3);
     }
 
     const traffic = getTrafficMotion();
@@ -494,6 +510,45 @@
       completedSchedules++;
       awardPoints(DEPARTURE_REWARD, `${traffic.id} departed safely: +${DEPARTURE_REWARD} points.`);
     }
+    if (levelIndex === 0 && tutorialStep === 3 && progress.departureCompleted) dismissTutorial();
+  }
+
+  function initializeTutorial() {
+    if (levelIndex !== 0 || tutorialDismissed) {
+      tutorialPanel.hidden = true;
+      return;
+    }
+    tutorialStep = 0;
+    tutorialSignalWasRed = false;
+    showTutorialStep(tutorialStep);
+  }
+
+  function showTutorialStep(step) {
+    tutorialStep = step;
+    if (step >= levelOneTutorial.length) {
+      dismissTutorial();
+      return;
+    }
+    const tutorial = levelOneTutorial[step];
+    tutorialPanel.hidden = false;
+    tutorialStepLabel.textContent = `STEP ${step + 1} / ${levelOneTutorial.length}`;
+    tutorialTitle.textContent = tutorial.title;
+    tutorialInstruction.textContent = tutorial.instruction;
+  }
+
+  function handleTutorialSignal(junctionId, aspect) {
+    if (levelIndex !== 0 || tutorialStep !== 1 || junctionId !== "J1") return;
+    if (aspect === "red") {
+      tutorialSignalWasRed = true;
+      tutorialInstruction.textContent = "J1 is red, so the train must wait. Click J1 again to clear the route and turn it green.";
+    } else if (tutorialSignalWasRed) {
+      showTutorialStep(2);
+    }
+  }
+
+  function dismissTutorial() {
+    tutorialDismissed = true;
+    tutorialPanel.hidden = true;
   }
 
   function updateHud() {
@@ -705,6 +760,7 @@
     }
     const nextAspect = getSignalAspect(junction) === "green" ? "red" : "green";
     signalOverrides[junction.id] = nextAspect;
+    handleTutorialSignal(junction.id, nextAspect);
     document.getElementById("dispatch-note").textContent = `${junction.id} set to ${nextAspect.toUpperCase()}. ${nextAspect === "red" ? "The incoming train will stop at this signal." : "The junction is clear for its assigned route."}`;
   });
 
@@ -762,6 +818,7 @@
   brakeControl.addEventListener("input", updateDriveDisplay);
   restartButton.addEventListener("click", () => startLevel(levelIndex));
   levelButtons.forEach(button => button.addEventListener("click", () => startLevel(Number(button.dataset.level))));
+  document.getElementById("skip-tutorial").addEventListener("click", dismissTutorial);
 
   document.getElementById("play-game").addEventListener("click", () => {
     document.body.classList.remove("menu-open");
