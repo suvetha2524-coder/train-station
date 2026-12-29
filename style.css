@@ -54,7 +54,7 @@ h1 { margin: 4px 0 0; color: #18334b; font-size: clamp(20px, 3vw, 25px); letter-
 .ticket-counter { gap: 7px; color: #243f55; font-family: "DM Mono", monospace; font-size: 14px; font-weight: 500; }
 .ticket-icon { color: #f2ad3f; font-size: 19px; }
 .ticket-label { color: #9aa6ad; font-family: "DM Sans", sans-serif; font-size: 12px; font-weight: 400; }
-.live-hud { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 1px; border-top: 1px solid #edf1f3; border-bottom: 1px solid #edf1f3; background: #e9eff0; }
+.live-hud { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; border-top: 1px solid #edf1f3; border-bottom: 1px solid #edf1f3; background: #e9eff0; }
 .hud-stat { display: flex; min-width: 0; min-height: 65px; flex-direction: column; justify-content: center; padding: 9px 16px; background: #fbfcfc; }
 .hud-stat > span { color: #96a4aa; font: 9px "DM Mono", monospace; letter-spacing: .11em; }
 .hud-stat strong { overflow: hidden; margin-top: 4px; color: #29485a; font: 600 16px "DM Mono", monospace; text-overflow: ellipsis; white-space: nowrap; }
