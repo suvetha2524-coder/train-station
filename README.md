@@ -6,6 +6,8 @@ The animated main menu includes Play, Instructions, Settings, and Credits, with 
 
 Each station also has a distinct train livery and service ID. Trains arrive from different directions, decelerate with animated braking effects, and must stop before boarding is enabled.
 
+The canvas includes three signposted platforms, parallel tracks, connected junctions, route signals, and block occupancy. Services reserve the blocks on their routes; incoming trains wait at a red signal until the route is clear.
+
 ## Run the game
 
 Open `index.html` in a modern browser. For local development, you can also serve this folder with any static web server.

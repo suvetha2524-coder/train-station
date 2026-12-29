@@ -31,6 +31,15 @@
       width: 1420,
       trainX: 1190,
       train: { id: "PE-104", direction: -1, speed: 360, maxKmh: 118, body: "#d96f58", roof: "#f0c385", stripe: "#f2c875", window: "#b9e2dd", trim: "#314e60", style: "city" },
+      railway: {
+        blockLength: 260,
+        tracks: [{ id: "T1", name: "NORTH", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }, { id: "T3", name: "FREIGHT", y: 532 }],
+        platforms: [{ id: "P1", track: "T1", x: 120, label: "NORTH LOCAL" }, { id: "P2", track: "T2", x: 630, label: "CITY EXPRESS" }, { id: "P3", track: "T3", x: 1050, label: "FREIGHT LINE" }],
+        route: ["T1", "T2"],
+        junctions: [{ id: "J1", from: "T1", to: "T2", x: 1430 }, { id: "J2", from: "T2", to: "T3", x: 860 }],
+        routeJunction: "J1",
+        traffic: { id: "CITY-62", route: ["T2", "T3"], routeJunction: "J2", x: 1320, width: 210, direction: -1, speed: 260, departAfter: 1800, body: "#5e9d8d" }
+      },
       platforms: [{ x: 230, y: 380, w: 145 }, { x: 465, y: 330, w: 155 }, { x: 720, y: 385, w: 145 }, { x: 935, y: 330, w: 145 }],
       tickets: [[175, 415], [287, 342], [535, 292], [790, 347], [1000, 292], [1130, 415]]
     },
@@ -41,6 +50,15 @@
       width: 1540,
       trainX: 1310,
       train: { id: "BAY-208", direction: 1, speed: 300, maxKmh: 96, body: "#328ba6", roof: "#d3e6d9", stripe: "#f1c276", window: "#b8e4e6", trim: "#254f64", style: "harbor" },
+      railway: {
+        blockLength: 260,
+        tracks: [{ id: "T1", name: "NORTH", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }, { id: "T3", name: "FREIGHT", y: 532 }],
+        platforms: [{ id: "P1", track: "T1", x: 120, label: "BAY LOCAL" }, { id: "P2", track: "T2", x: 700, label: "HARBOR LINE" }, { id: "P3", track: "T3", x: 1150, label: "DOCK FREIGHT" }],
+        route: ["T1", "T2"],
+        junctions: [{ id: "J1", from: "T1", to: "T2", x: 885 }, { id: "J2", from: "T2", to: "T3", x: 1190 }],
+        routeJunction: "J1",
+        traffic: { id: "BAY-17", route: ["T2", "T3"], routeJunction: "J2", x: 900, width: 210, direction: 1, speed: 235, departAfter: 1900, body: "#d58b62" }
+      },
       platforms: [{ x: 175, y: 365, w: 130 }, { x: 390, y: 315, w: 125 }, { x: 610, y: 365, w: 155 }, { x: 865, y: 305, w: 145 }, { x: 1090, y: 360, w: 130 }],
       tickets: [[120, 415], [230, 327], [435, 277], [680, 327], [925, 267], [1150, 322], [1250, 415]]
     },
@@ -51,6 +69,15 @@
       width: 1660,
       trainX: 1430,
       train: { id: "NL-303", direction: -1, speed: 410, maxKmh: 132, body: "#7564a7", roof: "#d3b8df", stripe: "#f0cf87", window: "#d7e4f0", trim: "#3d4165", style: "moonlight" },
+      railway: {
+        blockLength: 260,
+        tracks: [{ id: "T1", name: "NORTH", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }, { id: "T3", name: "FREIGHT", y: 532 }],
+        platforms: [{ id: "P1", track: "T1", x: 120, label: "NIGHT LOCAL" }, { id: "P2", track: "T2", x: 730, label: "MOON EXPRESS" }, { id: "P3", track: "T3", x: 1250, label: "MAIL SERVICE" }],
+        route: ["T1", "T2"],
+        junctions: [{ id: "J1", from: "T1", to: "T2", x: 1610 }, { id: "J2", from: "T2", to: "T3", x: 1120 }],
+        routeJunction: "J1",
+        traffic: { id: "NIGHT-51", route: ["T2", "T3"], routeJunction: "J2", x: 1570, width: 210, direction: -1, speed: 300, departAfter: 1500, body: "#7891b4" }
+      },
       platforms: [{ x: 200, y: 370, w: 135 }, { x: 420, y: 310, w: 130 }, { x: 645, y: 355, w: 140 }, { x: 875, y: 295, w: 130 }, { x: 1095, y: 350, w: 145 }, { x: 1300, y: 315, w: 110 }],
       tickets: [[135, 415], [260, 332], [465, 272], [700, 317], [925, 257], [1150, 312], [1350, 277], [1390, 415]]
     }
@@ -67,11 +94,15 @@
   let lastTime = 0;
   let elapsed = 0;
   let levelStartedAt = 0;
+  let trainWaitStartedAt = null;
+  let trainTotalWaitMs = 0;
 
   function startLevel(index) {
     levelIndex = index;
     level = levels[index];
     levelStartedAt = elapsed;
+    trainWaitStartedAt = null;
+    trainTotalWaitMs = 0;
     player = { x: 52, y: FLOOR - PLAYER_H, vx: 0, vy: 0, grounded: true, facing: 1 };
     tickets = level.tickets.map(([x, y]) => ({ x, y, collected: false }));
     cameraX = 0;
@@ -90,24 +121,111 @@
     ticketCount.textContent = `${collected} / ${tickets.length}`;
   }
 
-  function getTrainMotion() {
+  function getTrainMotion(lookAheadMs = 0) {
     const train = level.train;
     const duration = TRAIN_APPROACH_DISTANCE * 3 / train.speed * 1000;
-    const progress = Math.max(0, Math.min(1, (elapsed - levelStartedAt) / duration));
+    const timePaused = trainWaitStartedAt === null ? 0 : elapsed - trainWaitStartedAt;
+    const activeTime = elapsed - levelStartedAt - trainTotalWaitMs - timePaused + lookAheadMs;
+    const progress = Math.max(0, Math.min(1, activeTime / duration));
     const eased = 1 - Math.pow(1 - progress, 3);
     const stopX = train.direction > 0 ? level.trainX - TRAIN_WIDTH : level.trainX;
     const startX = stopX - train.direction * TRAIN_APPROACH_DISTANCE;
     const x = startX + train.direction * TRAIN_APPROACH_DISTANCE * eased;
-    const secondsAfterStop = Math.max(0, (elapsed - levelStartedAt - duration) / 1000);
+    const secondsAfterStop = Math.max(0, (activeTime - duration) / 1000);
     const braking = Math.max(0, Math.min(1, (progress - .58) / .42));
     return {
       x,
       progress,
       braking,
-      speed: train.maxKmh * Math.pow(1 - progress, 2),
+      speed: trainWaitStartedAt !== null ? 0 : train.maxKmh * Math.pow(1 - progress, 2),
       secondsAfterStop,
+      waiting: trainWaitStartedAt !== null,
       settle: progress >= 1 ? Math.sin(secondsAfterStop * 15) * Math.exp(-secondsAfterStop * 5) : 0
     };
+  }
+
+  function getRouteJunction() {
+    return level.railway.junctions.find(junction => junction.id === level.railway.routeJunction);
+  }
+
+  function getTrafficMotion() {
+    const traffic = level.railway.traffic;
+    const junction = level.railway.junctions.find(item => item.id === traffic.routeJunction);
+    const movingMs = Math.max(0, elapsed - levelStartedAt - traffic.departAfter);
+    const x = traffic.x + traffic.direction * traffic.speed * movingMs / 1000;
+    return {
+      ...traffic,
+      x,
+      junctionX: junction.x,
+      parked: movingMs === 0,
+      active: x + traffic.width > 0 && x < level.width
+    };
+  }
+
+  function getRouteSegments(x, width, route, direction, junctionX = getRouteJunction().x) {
+    const [firstTrack, secondTrack] = route;
+    const end = x + width;
+    if (!secondTrack) return [{ track: firstTrack, start: x, end }];
+    if (direction < 0) {
+      if (x >= junctionX) return [{ track: firstTrack, start: x, end }];
+      if (end <= junctionX) return [{ track: secondTrack, start: x, end }];
+      return [
+        { track: secondTrack, start: x, end: junctionX },
+        { track: firstTrack, start: junctionX, end }
+      ];
+    }
+    if (end <= junctionX) return [{ track: firstTrack, start: x, end }];
+    if (x >= junctionX) return [{ track: secondTrack, start: x, end }];
+    return [
+      { track: firstTrack, start: x, end: junctionX },
+      { track: secondTrack, start: junctionX, end }
+    ];
+  }
+
+  function blocksForSegment(segment) {
+    const blockLength = level.railway.blockLength;
+    const first = Math.max(0, Math.floor(segment.start / blockLength));
+    const last = Math.min(Math.floor((level.width - 1) / blockLength), Math.floor((segment.end - .01) / blockLength));
+    const blocks = [];
+    for (let block = first; block <= last; block++) blocks.push(`${segment.track}:${block}`);
+    return blocks;
+  }
+
+  function getOccupiedRailBlocks() {
+    const traffic = getTrafficMotion();
+    const occupied = new Map();
+    if (traffic.active) {
+      const segments = getRouteSegments(traffic.x, traffic.width, traffic.route, traffic.direction, traffic.junctionX);
+      for (const segment of segments) {
+        for (const block of blocksForSegment(segment)) occupied.set(block, traffic.id);
+      }
+    }
+    return occupied;
+  }
+
+  function isRouteBlocked(x) {
+    const occupied = getOccupiedRailBlocks();
+    const route = level.railway.route;
+    const candidateSegments = getRouteSegments(x, TRAIN_WIDTH, route, level.train.direction);
+    return candidateSegments.some(segment => blocksForSegment(segment).some(block => occupied.has(block)));
+  }
+
+  function getRouteTrackY(x, width, route, direction, junctionX) {
+    const [fromId, toId] = route;
+    const tracks = level.railway.tracks;
+    const from = tracks.find(track => track.id === fromId);
+    const to = tracks.find(track => track.id === toId);
+    if (!to) return from.y;
+    const front = direction > 0 ? x + width : x;
+    const transition = direction > 0 ? (front - (junctionX - 40)) / 80 : (junctionX + 40 - front) / 80;
+    const t = Math.max(0, Math.min(1, transition));
+    const smooth = t * t * (3 - 2 * t);
+    return from.y + (to.y - from.y) * smooth;
+  }
+
+  function getTrainTrackY(x) {
+    const junction = getRouteJunction();
+    return getRouteTrackY(x, TRAIN_WIDTH, level.railway.route, level.train.direction, junction.x);
   }
 
   function setKey(event, pressed) {
@@ -243,10 +361,19 @@
     }
 
     const collectedAll = tickets.every(ticket => ticket.collected);
+    const lookAheadMotion = getTrainMotion(Math.max(16, dt * 16.67));
+    if (isRouteBlocked(lookAheadMotion.x)) {
+      if (trainWaitStartedAt === null) trainWaitStartedAt = elapsed;
+    } else if (trainWaitStartedAt !== null) {
+      trainTotalWaitMs += elapsed - trainWaitStartedAt;
+      trainWaitStartedAt = null;
+    }
     const trainMotion = getTrainMotion();
     if (player.x + PLAYER_W >= level.trainX + 25) {
       player.x = level.trainX - PLAYER_W - 4;
-      if (trainMotion.progress < 1) {
+      if (trainMotion.waiting) {
+        message.textContent = "Red signal — waiting for the occupied track to clear.";
+      } else if (trainMotion.progress < 1) {
         message.textContent = trainMotion.braking > .15 ? "The train is braking — please stand behind the line." : "Your train is approaching. Hang on!";
       } else if (collectedAll) {
         state = "won";
@@ -338,23 +465,6 @@
       ctx.fillStyle = night ? "#39445b" : "#716a5f";
     }
 
-    for (let x = -30; x < level.width + 30; x += 48) {
-      ctx.fillStyle = night ? "#c1b9a5" : "#8e8477";
-      ctx.fillRect(x, FLOOR + 34, 9, 39);
-      ctx.fillStyle = night ? "#e1dac6" : "#b6aa95";
-      ctx.fillRect(x + 1, FLOOR + 35, 2, 36);
-    }
-    for (const railY of [FLOOR + 40, FLOOR + 67]) {
-      const rail = ctx.createLinearGradient(0, railY, 0, railY + 6);
-      rail.addColorStop(0, night ? "#d4d7d2" : "#dad4c7");
-      rail.addColorStop(.45, night ? "#777f87" : "#777b7a");
-      rail.addColorStop(1, night ? "#444d5e" : "#535b5c");
-      ctx.fillStyle = rail;
-      ctx.fillRect(0, railY, level.width, 6);
-      ctx.fillStyle = "#ffffff55";
-      ctx.fillRect(0, railY, level.width, 1);
-    }
-
     ctx.fillStyle = night ? "#48536a" : "#d3d0c0";
     ctx.fillRect(0, FLOOR, level.width, 29);
     ctx.fillStyle = night ? "#c5a77c" : "#f1d7a1";
@@ -384,14 +494,118 @@
       ctx.fill();
     }
 
+    drawPlatformMarkers();
+
     for (const platform of level.platforms) {
       roundedRect(platform.x, platform.y, platform.w, HEIGHT - platform.y, 3, levelIndex === 2 ? "#667189" : "#acb4aa");
       ctx.fillStyle = level.accent;
       ctx.fillRect(platform.x, platform.y, platform.w, 7);
     }
 
+    drawTrackNetwork();
     drawPlatformLights();
     drawSignals();
+  }
+
+  function drawPlatformMarkers() {
+    const night = levelIndex === 2;
+    for (const platform of level.railway.platforms) {
+      const activeRoute = level.railway.route.includes(platform.track);
+      const signX = platform.x;
+      const signY = FLOOR - 112;
+      const boardColor = activeRoute ? level.accent : (night ? "#526078" : "#54716f");
+      roundedRect(signX, signY, 126, 35, 6, "#d6c39f");
+      roundedRect(signX + 3, signY + 3, 120, 29, 4, boardColor);
+      ctx.fillStyle = "#fff4d8";
+      ctx.font = "600 7px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${platform.id}  ·  ${platform.track}`, signX + 63, signY + 13);
+      ctx.font = "500 7px 'DM Sans', sans-serif";
+      ctx.fillText(platform.label, signX + 63, signY + 25);
+      ctx.textAlign = "start";
+      roundedRect(signX + 6, signY + 35, 5, FLOOR - signY - 35, 2, night ? "#998d79" : "#77877b");
+      roundedRect(signX + 115, signY + 35, 5, FLOOR - signY - 35, 2, night ? "#998d79" : "#77877b");
+    }
+  }
+
+  function drawTrackNetwork() {
+    const night = levelIndex === 2;
+    const occupied = getOccupiedRailBlocks();
+    const blockLength = level.railway.blockLength;
+
+    for (const track of level.railway.tracks) {
+      for (let block = 0; block * blockLength < level.width; block++) {
+        const key = `${track.id}:${block}`;
+        const blockX = block * blockLength;
+        if (occupied.has(key)) {
+          ctx.fillStyle = "#d9574d30";
+          ctx.fillRect(blockX, track.y - 12, Math.min(blockLength, level.width - blockX), 24);
+        }
+        ctx.strokeStyle = "#ffffff24";
+        ctx.setLineDash([5, 6]);
+        ctx.beginPath();
+        ctx.moveTo(blockX, track.y - 14);
+        ctx.lineTo(blockX, track.y + 14);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+
+      for (let x = -20; x < level.width + 20; x += 48) {
+        ctx.fillStyle = night ? "#b6a98d" : "#8d8170";
+        ctx.fillRect(x, track.y - 9, 10, 19);
+        ctx.fillStyle = night ? "#ded4ba" : "#b8ab94";
+        ctx.fillRect(x + 1, track.y - 8, 2, 16);
+      }
+      for (const railY of [track.y - 5, track.y + 3]) {
+        const rail = ctx.createLinearGradient(0, railY, 0, railY + 5);
+        rail.addColorStop(0, night ? "#e1dfd3" : "#ebe4d3");
+        rail.addColorStop(.45, night ? "#89929a" : "#858783");
+        rail.addColorStop(1, night ? "#485363" : "#565f60");
+        ctx.fillStyle = rail;
+        ctx.fillRect(0, railY, level.width, 5);
+        ctx.fillStyle = "#ffffff70";
+        ctx.fillRect(0, railY, level.width, 1);
+      }
+
+      roundedRect(16, track.y - 8, 34, 16, 4, "#24394a");
+      ctx.fillStyle = "#f4e8d0";
+      ctx.font = "600 8px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(track.id, 33, track.y + 3);
+      ctx.textAlign = "start";
+    }
+
+    for (const junction of level.railway.junctions) {
+      const from = level.railway.tracks.find(track => track.id === junction.from);
+      const to = level.railway.tracks.find(track => track.id === junction.to);
+      for (const offset of [-5, 3]) {
+        ctx.strokeStyle = night ? "#d5cfbd" : "#ddd5c5";
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(junction.x - 105, from.y + offset);
+        ctx.quadraticCurveTo(junction.x - 25, from.y + offset, junction.x + 52, to.y + offset);
+        ctx.lineTo(junction.x + 105, to.y + offset);
+        ctx.stroke();
+      }
+      ctx.lineWidth = 1;
+      for (let x = junction.x - 95; x < junction.x + 90; x += 25) {
+        const progress = (x - (junction.x - 105)) / 210;
+        const tieY = from.y + (to.y - from.y) * progress;
+        ctx.fillStyle = "#b2a58f";
+        ctx.save();
+        ctx.translate(x, tieY);
+        ctx.rotate(.09);
+        ctx.fillRect(0, -9, 8, 19);
+        ctx.restore();
+      }
+
+      roundedRect(junction.x - 32, Math.min(from.y, to.y) - 25, 64, 17, 4, "#f5e8cb");
+      ctx.fillStyle = "#31485a";
+      ctx.font = "600 8px 'DM Mono', monospace";
+      ctx.textAlign = "center";
+      ctx.fillText(`${junction.id} ${junction.from}→${junction.to}`, junction.x, Math.min(from.y, to.y) - 13);
+    }
+    ctx.textAlign = "start";
   }
 
   function drawTrees() {
@@ -489,23 +703,31 @@
   }
 
   function drawSignals() {
-    for (let x = 570; x < level.width; x += 620) {
-      const green = Math.sin(elapsed / 1800 + x) > -.15;
+    const junction = getRouteJunction();
+    const signalX = junction.x - level.train.direction * 92;
+    const occupied = getOccupiedRailBlocks();
+    const targetBlock = Math.floor(junction.x / level.railway.blockLength);
+    const routeBlocked = occupied.has(`${level.railway.route[1]}:${targetBlock}`);
+    for (const [index, track] of level.railway.tracks.entries()) {
+      const isRouteTrack = level.railway.route.includes(track.id);
+      const blocked = isRouteTrack && routeBlocked;
+      const green = !blocked;
       const activeColor = green ? "#72e0a0" : "#ff746e";
-      const glow = ctx.createRadialGradient(x + 5, 363, 1, x + 5, 363, 22);
+      const top = track.y - 38;
+      const glow = ctx.createRadialGradient(signalX + 5, top + 12, 1, signalX + 5, top + 12, 22);
       glow.addColorStop(0, green ? "#72e0a088" : "#ff746e88");
       glow.addColorStop(1, "#00000000");
       ctx.fillStyle = glow;
-      ctx.fillRect(x - 18, 340, 46, 48);
-      roundedRect(x, 381, 9, FLOOR - 381, 2, "#45515a");
-      roundedRect(x - 6, 345, 21, 45, 5, "#303b45");
-      roundedRect(x - 3, 348, 15, 16, 4, green ? "#59494a" : activeColor);
-      roundedRect(x - 3, 369, 15, 16, 4, green ? activeColor : "#50484b");
+      ctx.fillRect(signalX - 18, top - 8, 46, 48);
+      roundedRect(signalX, top + 20, 9, track.y - top - 20, 2, "#45515a");
+      roundedRect(signalX - 6, top, 21, 38, 5, "#303b45");
+      roundedRect(signalX - 3, top + 3, 15, 13, 4, blocked ? activeColor : "#59494a");
+      roundedRect(signalX - 3, top + 21, 15, 13, 4, green ? activeColor : "#50484b");
       ctx.fillStyle = "#ffffffa8";
-      ctx.fillRect(x, 350, 2, 7);
-      ctx.fillRect(x, 371, 2, 7);
-      ctx.fillStyle = "#9c8e79";
-      ctx.fillRect(x - 3, FLOOR - 2, 16, 2);
+      ctx.fillRect(signalX, top + 5, 2, 6);
+      ctx.fillRect(signalX, top + 23, 2, 6);
+      ctx.fillStyle = index === 1 ? "#e7bf78" : "#9c8e79";
+      ctx.fillRect(signalX - 3, track.y - 2, 16, 2);
     }
   }
 
@@ -513,10 +735,10 @@
     const train = level.train;
     const motion = getTrainMotion();
     const x = motion.x;
-    const y = 350 + motion.settle * 2;
+    const y = getTrainTrackY(x) - 132 + motion.settle * 2;
     const leftFacing = train.direction < 0;
     const front = leftFacing ? x + 9 : x + TRAIN_WIDTH - 9;
-    const status = motion.progress >= 1 ? "STOPPED" : motion.braking > .05 ? "BRAKING" : "ARRIVING";
+    const status = motion.waiting ? "RED SIGNAL" : motion.progress >= 1 ? "STOPPED" : motion.braking > .05 ? "BRAKING" : "ARRIVING";
 
     if (motion.speed > 2) {
       ctx.strokeStyle = `${train.roof}88`;
@@ -664,6 +886,63 @@
     }
   }
 
+  function drawTrafficTrain() {
+    const traffic = getTrafficMotion();
+    if (!traffic.active) return;
+    const trackY = getRouteTrackY(traffic.x, traffic.width, traffic.route, traffic.direction, traffic.junctionX);
+    const y = trackY - 78;
+    const facingLeft = traffic.direction < 0;
+    const front = facingLeft ? traffic.x + 5 : traffic.x + traffic.width - 5;
+
+    roundedRect(traffic.x + 8, y, traffic.width - 16, 62, 10, traffic.body);
+    ctx.fillStyle = "#e8d2a4";
+    ctx.fillRect(traffic.x + 23, y + 7, traffic.width - 46, 5);
+    ctx.fillStyle = "#324b5d";
+    ctx.fillRect(traffic.x + 17, y + 50, traffic.width - 34, 7);
+    for (let i = 0; i < 3; i++) {
+      const windowX = traffic.x + 35 + i * 48;
+      roundedRect(windowX, y + 16, 37, 26, 5, "#294657");
+      roundedRect(windowX + 3, y + 19, 31, 20, 3, "#c4e0d9");
+    }
+    if (facingLeft) {
+      ctx.fillStyle = traffic.body;
+      ctx.beginPath();
+      ctx.moveTo(traffic.x + 22, y + 3);
+      ctx.lineTo(traffic.x + 3, y + 23);
+      ctx.lineTo(traffic.x + 8, y + 52);
+      ctx.lineTo(traffic.x + 28, y + 60);
+      ctx.closePath();
+      ctx.fill();
+    } else {
+      ctx.fillStyle = traffic.body;
+      ctx.beginPath();
+      ctx.moveTo(traffic.x + traffic.width - 22, y + 3);
+      ctx.lineTo(traffic.x + traffic.width - 3, y + 23);
+      ctx.lineTo(traffic.x + traffic.width - 8, y + 52);
+      ctx.lineTo(traffic.x + traffic.width - 28, y + 60);
+      ctx.closePath();
+      ctx.fill();
+    }
+    roundedRect(front - 4, y + 38, 8, 8, 3, traffic.parked ? "#ff625d" : "#ffe9ad");
+    for (const wheelOffset of [42, 105, 166]) {
+      const wheelX = traffic.x + wheelOffset;
+      ctx.fillStyle = "#263747";
+      ctx.beginPath();
+      ctx.arc(wheelX, trackY - 1, 9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = "#c0baa9";
+      ctx.beginPath();
+      ctx.arc(wheelX, trackY - 1, 4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    roundedRect(traffic.x + traffic.width / 2 - 33, y - 19, 66, 15, 4, "#21364a");
+    ctx.fillStyle = "#f4ead2";
+    ctx.font = "600 7px 'DM Mono', monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(`${traffic.id} · ${traffic.parked ? "HOLD" : "CLEARING"}`, traffic.x + traffic.width / 2, y - 9);
+    ctx.textAlign = "start";
+  }
+
   function drawTickets() {
     for (const ticket of tickets) {
       if (ticket.collected) continue;
@@ -721,6 +1000,7 @@
     drawStationBuildings();
     drawTrees();
     drawStation();
+    drawTrafficTrain();
     drawTrain();
     drawTickets();
     drawPlayer();
