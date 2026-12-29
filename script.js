@@ -9,6 +9,11 @@
   const levelButtons = [...document.querySelectorAll(".level-button")];
   const restartButton = document.getElementById("restart");
   const touchButtons = [...document.querySelectorAll("[data-control]")];
+  const throttleControl = document.getElementById("train-throttle");
+  const brakeControl = document.getElementById("train-brake");
+  const driveSpeed = document.getElementById("drive-speed");
+  const driveStatus = document.getElementById("drive-status");
+  const driveDistance = document.getElementById("drive-distance");
   const serviceBoard = document.getElementById("service-board");
   const scheduleClock = document.getElementById("schedule-clock");
   const mainMenu = document.getElementById("main-menu");
@@ -25,6 +30,9 @@
   const JUMP_SPEED = -12.4;
   const TRAIN_WIDTH = 340;
   const TRAIN_APPROACH_DISTANCE = 470;
+  const TRAIN_ACCELERATION = 185;
+  const TRAIN_SERVICE_BRAKE = 460;
+  const TRAIN_ROLLING_RESISTANCE = 48;
   const CLOCK_START_MINUTES = 8 * 60 + 40;
   const GAME_MINUTE_MS = 5000;
   const levels = [
@@ -81,7 +89,7 @@
     }
   ];
 
-  const keys = { left: false, right: false, jump: false };
+  const keys = { left: false, right: false, jump: false, accelerate: false, trainBrake: false };
   let levelIndex = 0;
   let level;
   let player;
@@ -89,6 +97,12 @@
   let trainRoute = [];
   let currentPlatformId = "";
   let trainStopX = 0;
+  let trainPosition = 0;
+  let trainVelocity = 0;
+  let trainArrived = false;
+  let trainWaitingReason = "";
+  let trainBrakeVisual = 0;
+  let trainStoppedAt = 0;
   let cameraX = 0;
   let state = "playing";
   let jumpQueued = false;
@@ -99,8 +113,6 @@
   let levelStartedAt = 0;
   let trafficStartedAt = 0;
   let scheduleStartedAt = 0;
-  let trainWaitStartedAt = null;
-  let trainTotalWaitMs = 0;
   let lastScheduleMinute = -1;
 
   function startLevel(index) {
@@ -109,14 +121,17 @@
     levelStartedAt = elapsed;
     trafficStartedAt = elapsed;
     scheduleStartedAt = elapsed;
-    trainWaitStartedAt = null;
-    trainTotalWaitMs = 0;
     signalOverrides = {};
     signalHitAreas = [];
     currentPlatformId = level.railway.defaultPlatform;
     const assignedPlatform = level.railway.platforms.find(platform => platform.id === currentPlatformId);
     trainStopX = assignedPlatform.stopX;
     trainRoute = findTrackRoute(assignedPlatform.track);
+    resetTrainMovement();
+    keys.accelerate = false;
+    keys.trainBrake = false;
+    throttleControl.value = "0";
+    brakeControl.value = "0";
     lastScheduleMinute = -1;
     player = { x: 52, y: FLOOR - PLAYER_H, vx: 0, vy: 0, grounded: true, facing: 1 };
     tickets = level.tickets.map(([x, y]) => ({ x, y, collected: false }));
@@ -131,6 +146,16 @@
     updateCounter();
     renderScheduleBoard();
     updateScheduleTimes();
+  }
+
+  function resetTrainMovement() {
+    const stopLeft = level.train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
+    trainPosition = stopLeft - level.train.direction * TRAIN_APPROACH_DISTANCE;
+    trainVelocity = 0;
+    trainArrived = false;
+    trainWaitingReason = "";
+    trainBrakeVisual = 0;
+    trainStoppedAt = 0;
   }
 
   function updateCounter() {
@@ -184,18 +209,24 @@
     scheduleClock.textContent = formatClock(CLOCK_START_MINUTES + minute);
 
     const motion = getTrainMotion();
-    const durationMs = TRAIN_APPROACH_DISTANCE * 3 / level.train.speed * 1000;
-    let remainingMs = durationMs * (1 - motion.progress);
+    const nowMinutes = CLOCK_START_MINUTES + minute;
+    const activeThrottle = Math.max(keys.accelerate ? 1 : 0, Number(throttleControl.value) / 100);
+    let arrivalMinutes = null;
+    let arrivalStatus = "AWAITING DRIVER";
     if (motion.waiting) {
-      const trafficElapsed = elapsed - trafficStartedAt;
-      remainingMs += Math.max(0, level.railway.traffic.departAfter - trafficElapsed) + 7000;
+      arrivalStatus = motion.waiting;
+    } else if (trainArrived) {
+      arrivalMinutes = nowMinutes;
+      arrivalStatus = "AT PLATFORM";
+    } else if (trainVelocity > 1 || activeThrottle > 0) {
+      const estimateSpeed = Math.max(trainVelocity, Math.min(level.train.speed * .65, Math.sqrt(2 * TRAIN_ACCELERATION * getDistanceToStop())));
+      arrivalMinutes = nowMinutes + Math.ceil(getDistanceToStop() / Math.max(35, estimateSpeed) * 1000 / GAME_MINUTE_MS);
+      arrivalStatus = trainVelocity > 1 ? trainBrakeVisual > .1 ? "BRAKING" : "IN MOTION" : "READY TO ROLL";
     }
-    const etaMinutes = Math.ceil(remainingMs / GAME_MINUTE_MS);
-    const arrivalMinutes = CLOCK_START_MINUTES + minute + etaMinutes;
-    document.getElementById("incoming-arrival").textContent = formatClock(arrivalMinutes);
-    document.getElementById("incoming-departure").textContent = formatClock(arrivalMinutes + 3);
+    document.getElementById("incoming-arrival").textContent = arrivalMinutes === null ? "--:--" : formatClock(arrivalMinutes);
+    document.getElementById("incoming-departure").textContent = arrivalMinutes === null ? "--:--" : formatClock(arrivalMinutes + 3);
     const status = document.getElementById("incoming-status");
-    status.textContent = motion.waiting ? "HELD · RED SIGNAL" : motion.progress >= 1 ? "AT PLATFORM" : "APPROACHING";
+    status.textContent = arrivalStatus === "AWAITING DRIVER" ? "AWAITING DEPARTURE" : arrivalStatus === "AT PLATFORM" ? "AT PLATFORM" : arrivalStatus === "IN MOTION" || arrivalStatus === "BRAKING" || arrivalStatus === "READY TO ROLL" ? arrivalStatus : `HELD · ${arrivalStatus}`;
     status.classList.toggle("is-holding", motion.waiting);
 
     const traffic = getTrafficMotion();
@@ -240,8 +271,11 @@
     trainStopX = platform.stopX;
     trainRoute = findTrackRoute(platform.track);
     levelStartedAt = elapsed;
-    trainWaitStartedAt = null;
-    trainTotalWaitMs = 0;
+    resetTrainMovement();
+    keys.accelerate = false;
+    keys.trainBrake = false;
+    throttleControl.value = "0";
+    brakeControl.value = "0";
     state = "playing";
     message.textContent = `${level.train.id} rerouted to ${platform.id}. Watching the route signals…`;
     note.textContent = `${level.train.id} assigned to ${platform.id} · ${platform.track} via ${trainRoute.join(" → ")}.`;
@@ -249,27 +283,104 @@
     updateScheduleTimes();
   }
 
-  function getTrainMotion(lookAheadMs = 0) {
+  function getDistanceToStop() {
+    const stopLeft = level.train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
+    return Math.max(0, level.train.direction > 0 ? stopLeft - trainPosition : trainPosition - stopLeft);
+  }
+
+  function getTrainMotion() {
     const train = level.train;
-    const duration = TRAIN_APPROACH_DISTANCE * 3 / train.speed * 1000;
-    const timePaused = trainWaitStartedAt === null ? 0 : elapsed - trainWaitStartedAt;
-    const activeTime = elapsed - levelStartedAt - trainTotalWaitMs - timePaused + lookAheadMs;
-    const progress = Math.max(0, Math.min(1, activeTime / duration));
-    const eased = 1 - Math.pow(1 - progress, 3);
-    const stopX = train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
-    const startX = stopX - train.direction * TRAIN_APPROACH_DISTANCE;
-    const x = startX + train.direction * TRAIN_APPROACH_DISTANCE * eased;
-    const secondsAfterStop = Math.max(0, (activeTime - duration) / 1000);
-    const braking = Math.max(0, Math.min(1, (progress - .58) / .42));
+    const stopLeft = train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
+    const startLeft = stopLeft - train.direction * TRAIN_APPROACH_DISTANCE;
+    const progress = Math.max(0, Math.min(1, (trainPosition - startLeft) * train.direction / TRAIN_APPROACH_DISTANCE));
+    const secondsAfterStop = trainArrived ? Math.max(0, (elapsed - trainStoppedAt) / 1000) : 0;
     return {
-      x,
+      x: trainPosition,
       progress,
-      braking,
-      speed: trainWaitStartedAt !== null ? 0 : train.maxKmh * Math.pow(1 - progress, 2),
+      braking: trainBrakeVisual,
+      speed: Math.min(train.maxKmh, trainVelocity / train.speed * train.maxKmh),
       secondsAfterStop,
-      waiting: trainWaitStartedAt !== null,
-      settle: progress >= 1 ? Math.sin(secondsAfterStop * 15) * Math.exp(-secondsAfterStop * 5) : 0
+      waiting: trainWaitingReason,
+      settle: trainArrived ? Math.sin(secondsAfterStop * 15) * Math.exp(-secondsAfterStop * 5) : 0
     };
+  }
+
+  function updateTrain(dt) {
+    if (trainArrived) {
+      trainVelocity = 0;
+      trainWaitingReason = "";
+      trainBrakeVisual = 0;
+      return;
+    }
+
+    const seconds = dt * 16.67 / 1000;
+    if (!seconds) return;
+    const throttle = Math.max(keys.accelerate ? 1 : 0, Number(throttleControl.value) / 100);
+    const manualBrake = Math.max(keys.trainBrake ? 1 : 0, Number(brakeControl.value) / 100);
+    const distance = getDistanceToStop();
+    if (distance <= .5) {
+      trainPosition = level.train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
+      trainVelocity = 0;
+      trainArrived = true;
+      trainStoppedAt = elapsed;
+      trainBrakeVisual = 1;
+      return;
+    }
+
+    const stoppingDistance = trainVelocity * trainVelocity / (2 * TRAIN_SERVICE_BRAKE);
+    const autoBrake = trainVelocity > 0 && distance <= stoppingDistance + 8 ? 1 : 0;
+    const brake = Math.max(manualBrake, autoBrake);
+    const acceleration = brake > 0
+      ? -TRAIN_SERVICE_BRAKE * brake
+      : throttle > 0 ? TRAIN_ACCELERATION * throttle : -TRAIN_ROLLING_RESISTANCE;
+    const nextVelocity = Math.max(0, Math.min(level.train.speed, trainVelocity + acceleration * seconds));
+    const travel = (trainVelocity + nextVelocity) * .5 * seconds;
+
+    if (distance <= 12 && nextVelocity < 35 && brake > 0) {
+      trainPosition = level.train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
+      trainVelocity = 0;
+      trainArrived = true;
+      trainStoppedAt = elapsed;
+      trainBrakeVisual = 1;
+      return;
+    }
+
+    const nextX = trainPosition + level.train.direction * Math.min(travel, distance);
+    const blockBlocked = travel > 0 && isRouteBlocked(nextX);
+    const signalBlocked = travel > 0 && isSignalBlockingMotion(nextX);
+    if (blockBlocked || signalBlocked) {
+      trainVelocity = 0;
+      trainWaitingReason = signalBlocked ? "RED SIGNAL" : "OCCUPIED BLOCK";
+      trainBrakeVisual = 1;
+      return;
+    }
+
+    trainPosition = nextX;
+    trainVelocity = nextVelocity;
+    trainBrakeVisual = brake;
+    if (travel >= distance) {
+      trainPosition = level.train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
+      trainVelocity = 0;
+      trainArrived = true;
+      trainStoppedAt = elapsed;
+      trainBrakeVisual = 1;
+    } else {
+      trainWaitingReason = "";
+    }
+  }
+
+  function updateDriveDisplay() {
+    const motion = getTrainMotion();
+    const status = motion.waiting
+      ? "HELD AT SIGNAL"
+      : trainArrived
+        ? "AT PLATFORM"
+        : trainVelocity > 1
+          ? trainBrakeVisual > .1 ? "BRAKING" : "IN MOTION"
+          : "AWAITING DRIVER";
+    driveSpeed.textContent = String(Math.round(motion.speed));
+    driveStatus.textContent = status;
+    driveDistance.textContent = trainArrived ? "0 m" : `${Math.ceil(getDistanceToStop())} m`;
   }
 
   function getRouteJunctions(route) {
@@ -459,6 +570,8 @@
     if (["arrowleft", "arrowright", "arrowup", " ", "a", "d", "w"].includes(key)) event.preventDefault();
     if (key === "arrowleft" || key === "a") keys.left = pressed;
     if (key === "arrowright" || key === "d") keys.right = pressed;
+    if (key === "i") keys.accelerate = pressed;
+    if (key === "k") keys.trainBrake = pressed;
     if (key === "arrowup" || key === "w" || key === " ") {
       if (pressed && !keys.jump) jumpQueued = true;
       keys.jump = pressed;
@@ -469,7 +582,15 @@
   window.addEventListener("keyup", event => setKey(event, false));
   window.addEventListener("blur", () => {
     keys.left = keys.right = keys.jump = false;
+    keys.accelerate = keys.trainBrake = false;
+    throttleControl.value = "0";
+    brakeControl.value = "0";
   });
+  throttleControl.addEventListener("input", () => {
+    updateDriveDisplay();
+    updateScheduleTimes();
+  });
+  brakeControl.addEventListener("input", updateDriveDisplay);
   restartButton.addEventListener("click", () => startLevel(levelIndex));
   levelButtons.forEach(button => button.addEventListener("click", () => startLevel(Number(button.dataset.level))));
 
@@ -481,6 +602,9 @@
 
   document.getElementById("back-menu").addEventListener("click", () => {
     keys.left = keys.right = keys.jump = false;
+    keys.accelerate = keys.trainBrake = false;
+    throttleControl.value = "0";
+    brakeControl.value = "0";
     document.body.classList.add("menu-open");
     mainMenu.classList.remove("is-hidden");
     requestAnimationFrame(() => mainMenu.classList.remove("is-leaving"));
@@ -493,6 +617,7 @@
         <li><span>↔</span><div><strong>Move along the platform</strong><br>Use ← / → or A / D.</div></li>
         <li><span>↑</span><div><strong>Hop between platforms</strong><br>Press Space, ↑, or W to jump.</div></li>
         <li><span>✦</span><div><strong>Collect every golden ticket</strong><br>Then head to the train to finish the station.</div></li>
+        <li><span>↗</span><div><strong>Drive the arriving train</strong><br>Hold I or use the throttle; hold K or use the brake. The train stops at its assigned platform.</div></li>
         <li><span>01</span><div><strong>Three stations, one journey</strong><br>Choose a station from the game screen whenever you like.</div></li>
       </ul>`
     },
@@ -552,7 +677,9 @@
   });
 
   function update(dt) {
-    if (state !== "playing") return;
+    if (state !== "playing" || document.body.classList.contains("menu-open")) return;
+    updateTrain(dt);
+    updateDriveDisplay();
     const previousBottom = player.y + PLAYER_H;
     const move = (keys.right ? 1 : 0) - (keys.left ? 1 : 0);
     player.vx = move * 3.3;
@@ -587,20 +714,17 @@
     }
 
     const collectedAll = tickets.every(ticket => ticket.collected);
-    const lookAheadMotion = getTrainMotion(Math.max(16, dt * 16.67));
-    if (isRouteBlocked(lookAheadMotion.x) || isSignalBlockingMotion(lookAheadMotion.x)) {
-      if (trainWaitStartedAt === null) trainWaitStartedAt = elapsed;
-    } else if (trainWaitStartedAt !== null) {
-      trainTotalWaitMs += elapsed - trainWaitStartedAt;
-      trainWaitStartedAt = null;
-    }
     const trainMotion = getTrainMotion();
     if (player.x + PLAYER_W >= trainStopX + 25) {
       player.x = trainStopX - PLAYER_W - 4;
       if (trainMotion.waiting) {
-        message.textContent = "Red signal — waiting for the occupied track to clear.";
+        message.textContent = trainMotion.waiting === "RED SIGNAL"
+          ? "Red signal — waiting for a safe route."
+          : "The next track block is occupied — the train is holding safely.";
       } else if (trainMotion.progress < 1) {
-        message.textContent = trainMotion.braking > .15 ? "The train is braking — please stand behind the line." : "Your train is approaching. Hang on!";
+        message.textContent = trainMotion.braking > .15
+          ? "The train is braking — please stand behind the line."
+          : trainVelocity > 1 ? "Your train is approaching. Hang on!" : "The train is waiting for the driver.";
       } else if (collectedAll) {
         state = "won";
         message.textContent = levelIndex === levels.length - 1 ? "All aboard! You completed every station!" : "All aboard! Choose your next station.";
@@ -965,7 +1089,7 @@
     const y = getTrainTrackY(x) - 132 + motion.settle * 2;
     const leftFacing = train.direction < 0;
     const front = leftFacing ? x + 9 : x + TRAIN_WIDTH - 9;
-    const status = motion.waiting ? "RED SIGNAL" : motion.progress >= 1 ? "STOPPED" : motion.braking > .05 ? "BRAKING" : "ARRIVING";
+    const status = motion.waiting ? motion.waiting : trainArrived ? "AT PLATFORM" : motion.braking > .05 ? "BRAKING" : trainVelocity > 1 ? "IN MOTION" : "AWAITING DRIVER";
 
     if (motion.speed > 2) {
       ctx.strokeStyle = `${train.roof}88`;
@@ -1040,7 +1164,7 @@
     ctx.arc(doorX + (leftFacing ? 24 : 8), y + 87, 2, 0, Math.PI * 2);
     ctx.fill();
 
-    const wheelTravel = (TRAIN_APPROACH_DISTANCE * (1 - Math.pow(1 - motion.progress, 3))) * .09;
+    const wheelTravel = TRAIN_APPROACH_DISTANCE * motion.progress * .09;
     for (let i = 0; i < 4; i++) {
       const wheelX = x + 59 + i * 73;
       ctx.fillStyle = "#283746";

@@ -4,7 +4,7 @@ A responsive 2D train-station platform game built with HTML, CSS, vanilla JavaSc
 
 The animated main menu includes Play, Instructions, Settings, and Credits, with a moving train and a toggle for animated scenery.
 
-Each station also has a distinct train livery and service ID. Trains arrive from different directions, decelerate with animated braking effects, and must stop before boarding is enabled.
+Each station also has a distinct train livery and service ID. Drive the arriving train with acceleration and braking, follow its assigned route, and stop at the platform. Automatic braking assistance helps prevent overshooting; red signals and occupied blocks always hold the train.
 
 The canvas includes three signposted platforms, parallel tracks, connected junctions, clickable red/green route signals, and block occupancy. Services reserve the blocks on their routes; incoming trains wait at a red signal until the route is clear.
 
@@ -28,6 +28,9 @@ train-station/
 
 - Move with **Left/Right Arrow** or **A/D**.
 - Jump with **Space**, **Up Arrow**, or **W**.
+- Accelerate the arriving train by holding **I** or moving the throttle slider.
+- Brake with **K** or the brake slider; begin braking before the stopping point for a smooth arrival.
+- The train follows its assigned route and stops at the platform. Red signals and occupied blocks prevent movement until the route is safe.
 - On touch screens, use the on-screen arrow buttons.
 - Collect all the golden tickets, then reach the train to finish the station.
 - Choose any of the three stations with the numbered buttons. Restart the current station with **Restart**.

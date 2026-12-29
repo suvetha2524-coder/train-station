@@ -120,7 +120,7 @@
             <button type="button" data-control="right" aria-label="Move right">→</button>
             <button type="button" data-control="jump" aria-label="Jump">↑</button>
           </div>
-          <p class="control-tip">Find all the shiny tickets to unlock your train.</p>
+          <p class="control-tip">Find every ticket, then drive with <kbd>I</kbd> / the throttle and brake with <kbd>K</kbd> / the brake slider. The train stops automatically at the assigned platform.</p>
         </div>
       </section>
 
@@ -139,6 +139,18 @@
             </thead>
             <tbody id="service-board"></tbody>
           </table>
+        </div>
+        <div class="train-cab" aria-label="Train driving controls">
+          <div class="cab-title">
+            <div><p class="eyebrow">DRIVER'S CAB</p><strong>Train controls</strong></div>
+            <div class="cab-readout"><span id="drive-speed">0</span><small>KM/H</small><span class="cab-divider"></span><span id="drive-status">AWAITING DRIVER</span></div>
+          </div>
+          <div class="cab-controls">
+            <label class="cab-slider throttle-slider"><span><b>Throttle</b><small>Hold I to accelerate</small></span><input id="train-throttle" type="range" min="0" max="100" value="0" aria-label="Train throttle"></label>
+            <label class="cab-slider brake-slider"><span><b>Brake</b><small>Hold K to brake</small></span><input id="train-brake" type="range" min="0" max="100" value="0" aria-label="Train brake"></label>
+            <div class="cab-distance"><span>STOPPING POINT</span><strong id="drive-distance">-- m</strong></div>
+          </div>
+          <p class="cab-hint">Ease off the throttle and brake before the platform. Signals and occupied blocks always have priority.</p>
         </div>
         <p class="dispatch-note" id="dispatch-note" aria-live="polite">Click a signal on the canvas to toggle it. Red stops trains; green clears movement only when its route is unoccupied. Assign the arriving service to an available platform.</p>
       </section>
