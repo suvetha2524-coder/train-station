@@ -10,13 +10,15 @@ The second station raises the challenge with four platforms, four tracks, three 
 
 The third station, Moonlight Terminal, is an advanced express-dispatch level with four connected tracks, three junctions, two fast express departures, and only three successful signal/switch operations. Each arrival platform has its own deadline, so the longer routes require planning around the express services occupying the junctions. The board shows each due time; missed deadlines cost points and late services earn half their normal completion reward.
 
+The campaign unlocks one level at a time. Level 1 requires collecting all tickets, safely receiving its train, and waiting for the City departure to clear; Level 2 requires both harbor departures to clear; Level 3 adds the express deadlines. Completion bonuses grow by level, with an additional perfect-clear bonus for finishing without penalties or missed deadlines. Unlocks, completion status, and best per-level scores are saved in the browser.
+
 Each station also has a distinct train livery and service ID. Drive the arriving train with acceleration and braking, follow its assigned route, and stop at the platform. Automatic braking assistance helps prevent overshooting; red signals and occupied blocks always hold the train.
 
 The canvas includes station-specific platform layouts, parallel tracks, connected junctions, clickable red/green route signals, and block occupancy. Projected occupied-block and train-clearance checks stop unsafe movement before collision. Each new safety hold displays a warning and adds a one-station-minute schedule penalty.
 
 The live service board shows train IDs, destinations, and estimated arrival/departure times. Assign the arriving service to a clear platform from the board; platform routes are calculated through connected junctions, occupied choices are disabled, and route-block checks hold trains safely at red signals when needed.
 
-The live HUD tracks score, elapsed time, train status, completed arrivals/departures, and penalties across all three stations. A valid platform assignment earns 100 points, an on-time arrival earns 250, and an on-time departure earns 150. Late arrivals and departures earn half their normal completion reward. Missed express deadlines, safety holds, rejected occupied-platform assignments, and unsafe signal changes deduct 50 points; safety-related mistakes also add one station minute. Each service reward is granted only once.
+The live HUD tracks score, elapsed time, train status, completed arrivals/departures, and penalties across all three stations. A valid platform assignment earns 100 points, an on-time arrival earns 250, and an on-time departure earns 150. Late arrivals and departures earn half their normal completion reward. Missed express deadlines, safety holds, rejected occupied-platform assignments, and unsafe signal changes deduct 50 points; safety-related mistakes also add one station minute. Each service reward is granted only once per station in the current play session.
 
 ## Run the game
 
@@ -42,6 +44,6 @@ train-station/
 - Earn points by assigning a clear platform and completing each arrival/departure schedule. Unsafe movement, signal changes, and occupied-platform mistakes reduce your score and add penalties shown in the HUD.
 - On touch screens, use the on-screen arrow buttons.
 - Collect all the golden tickets, then reach the train to finish the station.
-- Choose any of the three stations with the numbered buttons. Restart the current station with **Restart**.
+- Complete each station objective to unlock the next; previously unlocked stations can be replayed with the numbered buttons. Restart the current station with **Restart**.
 
 The three stations have different scenery, layouts, and ticket routes. The canvas keeps a 16:9 game view and scales with the screen.

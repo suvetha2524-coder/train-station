@@ -54,6 +54,11 @@ h1 { margin: 4px 0 0; color: #18334b; font-size: clamp(20px, 3vw, 25px); letter-
 .ticket-counter { gap: 7px; color: #243f55; font-family: "DM Mono", monospace; font-size: 14px; font-weight: 500; }
 .ticket-icon { color: #f2ad3f; font-size: 19px; }
 .ticket-label { color: #9aa6ad; font-family: "DM Sans", sans-serif; font-size: 12px; font-weight: 400; }
+.objective-card { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: 12px 24px; border-top: 1px solid #edf1f3; background: #fbfcfa; }
+.objective-copy { min-width: 0; }
+.objective-copy strong { display: block; margin-top: 5px; color: #39576a; font-size: 12px; line-height: 1.4; }
+.objective-meta { display: grid; flex: 0 0 auto; gap: 5px; color: #87979e; font: 9px "DM Mono", monospace; text-align: right; }
+.objective-meta strong { color: #3a8b76; font-weight: 600; }
 .live-hud { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 1px; border-top: 1px solid #edf1f3; border-bottom: 1px solid #edf1f3; background: #e9eff0; }
 .hud-stat { display: flex; min-width: 0; min-height: 65px; flex-direction: column; justify-content: center; padding: 9px 16px; background: #fbfcfc; }
 .hud-stat > span { color: #96a4aa; font: 9px "DM Mono", monospace; letter-spacing: .11em; }
@@ -98,6 +103,8 @@ canvas { display: block; width: 100%; height: auto; aspect-ratio: 16 / 9; }
 .level-button { font-family: "DM Mono", monospace; font-size: 11px; }
 .level-button:hover, .restart-button:hover { border-color: #9ed7ca; color: #258d79; }
 .level-button.active { border-color: #36a98f; background: #36a98f; color: white; }
+.level-button:disabled { cursor: not-allowed; opacity: .48; }
+.level-button.is-complete:not(.active) { border-color: #a7d6c9; color: #328d77; }
 .restart-button { padding: 0 11px; font-size: 13px; }
 .restart-button span { margin-left: 4px; font-size: 11px; }
 
@@ -118,6 +125,8 @@ footer span { color: #efb246; }
   .topbar { margin-bottom: 14px; }
   .top-note { font-size: 10px; }
   .game-heading { padding: 17px 16px 13px; }
+  .objective-card { align-items: flex-start; flex-direction: column; gap: 8px; padding: 11px 16px; }
+  .objective-meta { display: flex; flex-wrap: wrap; gap: 8px 14px; text-align: left; }
   .canvas-hint { top: 8px; padding: 6px 9px; font-size: 10px; }
   .game-toolbar { min-height: 55px; padding: 0 14px; }
   .controls { min-height: 58px; padding: 9px 13px; }

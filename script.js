@@ -23,6 +23,9 @@
   const hudPenalties = document.getElementById("hud-penalties");
   const hudPenaltyPoints = document.getElementById("hud-penalty-points");
   const hudSwitches = document.getElementById("hud-switches");
+  const levelObjective = document.getElementById("level-objective");
+  const objectiveProgress = document.getElementById("objective-progress");
+  const levelBestScore = document.getElementById("level-best-score");
   const tutorialPanel = document.getElementById("level-tutorial");
   const tutorialStepLabel = document.getElementById("tutorial-step");
   const tutorialTitle = document.getElementById("tutorial-title");
@@ -56,6 +59,7 @@
       sky: "#b9e8e1",
       accent: "#48b49a",
       width: 1420,
+      objective: { description: "Collect every ticket, safely stop the arrival, and let the city departure clear.", requireDepartures: true, completionReward: 300, perfectBonus: 100 },
       train: { id: "PE-104", destination: "Pinewood Central", direction: -1, speed: 360, maxKmh: 118, body: "#d96f58", roof: "#f0c385", stripe: "#f2c875", window: "#b9e2dd", trim: "#314e60", style: "city" },
       railway: {
         blockLength: 420,
@@ -73,6 +77,7 @@
       sky: "#b8dff0",
       accent: "#5c9fc0",
       width: 1540,
+      objective: { description: "Collect every ticket, receive your train safely, and clear both harbor departures.", requireDepartures: true, completionReward: 600, perfectBonus: 200 },
       train: { id: "BAY-208", destination: "Cedar Bay", direction: 1, speed: 300, maxKmh: 96, body: "#328ba6", roof: "#d3e6d9", stripe: "#f1c276", window: "#b8e4e6", trim: "#254f64", style: "harbor" },
       railway: {
         blockLength: 420,
@@ -103,6 +108,7 @@
       sky: "#303e68",
       accent: "#d48fda",
       width: 1900,
+      objective: { description: "Collect every ticket and dispatch both express services; meet the arrival deadline for a perfect-clear bonus.", requireDepartures: true, completionReward: 1000, perfectBonus: 400 },
       train: { id: "NLX-303", destination: "Silver Falls", direction: -1, speed: 500, maxKmh: 160, body: "#7564a7", roof: "#d3b8df", stripe: "#f0cf87", window: "#d7e4f0", trim: "#3d4165", style: "moonlight" },
       railway: {
         blockLength: 420,
@@ -130,13 +136,59 @@
     }
   ];
 
+  const PROGRESS_STORAGE_KEY = "platform-express-progress-v1";
+  function createProgressionDefaults() {
+    return {
+      unlockedLevel: 0,
+      completedLevels: levels.map(() => false),
+      bestScores: levels.map(() => null),
+      rewardClaimed: levels.map(() => false)
+    };
+  }
+
+  function loadProgression() {
+    try {
+      const saved = JSON.parse(window.localStorage.getItem(PROGRESS_STORAGE_KEY) || "null");
+      if (!saved || saved.version !== 1) return createProgressionDefaults();
+      const defaults = createProgressionDefaults();
+      return {
+        unlockedLevel: Number.isInteger(saved.unlockedLevel)
+          ? Math.max(0, Math.min(levels.length - 1, saved.unlockedLevel))
+          : defaults.unlockedLevel,
+        completedLevels: defaults.completedLevels.map((_, index) => saved.completedLevels?.[index] === true),
+        bestScores: defaults.bestScores.map((_, index) =>
+          Number.isFinite(saved.bestScores?.[index]) ? saved.bestScores[index] : null),
+        rewardClaimed: defaults.rewardClaimed.map((_, index) => saved.rewardClaimed?.[index] === true)
+      };
+    } catch (error) {
+      console.warn("Unable to load saved Platform Express progress.", error);
+      return createProgressionDefaults();
+    }
+  }
+
+  const progression = loadProgression();
   const levelProgress = levels.map(() => ({
     assignmentRewarded: false,
     arrivalCompleted: false,
-    arrivalDeadlineMissed: false,
     departureCompletedIds: new Set(),
-    lateDepartureIds: new Set()
   }));
+  let levelAttempt;
+
+  function saveProgression() {
+    try {
+      window.localStorage.setItem(PROGRESS_STORAGE_KEY, JSON.stringify({
+        version: 1,
+        unlockedLevel: progression.unlockedLevel,
+        completedLevels: progression.completedLevels,
+        bestScores: progression.bestScores,
+        rewardClaimed: progression.rewardClaimed
+      }));
+      return true;
+    } catch (error) {
+      console.warn("Unable to save Platform Express progress.", error);
+      return false;
+    }
+  }
   const totalScheduleCount = levels.reduce((total, item) =>
     total + 1 + (Array.isArray(item.railway.traffic) ? item.railway.traffic.length : 1), 0);
   const ASSIGNMENT_REWARD = 100;
@@ -162,6 +214,7 @@
   let trainPosition = 0;
   let trainVelocity = 0;
   let trainArrived = false;
+  let playerAtTrain = false;
   let trainWaitingReason = "";
   let trainBrakeVisual = 0;
   let trainStoppedAt = 0;
@@ -189,8 +242,16 @@
   let lastScheduleMinute = -1;
 
   function startLevel(index) {
+    if (!Number.isInteger(index) || index < 0 || index >= levels.length || index > progression.unlockedLevel) return;
     levelIndex = index;
     level = levels[index];
+    playerAtTrain = false;
+    levelAttempt = {
+      arrivalDeadlineMissed: false,
+      lateDepartureIds: new Set(),
+      scoreAtStart: score,
+      penaltyCountAtStart: penaltyCount
+    };
     gameElapsedMs = 0;
     lastHudSecond = -1;
     signalOverrides = {};
@@ -226,6 +287,7 @@
       button.classList.toggle("active", i === index);
       button.setAttribute("aria-pressed", String(i === index));
     });
+    updateLevelPicker();
     updateCounter();
     updateSafetyReadout();
     updateDriveDisplay();
@@ -233,6 +295,18 @@
     renderScheduleBoard();
     updateScheduleTimes();
     initializeTutorial();
+  }
+
+  function updateLevelPicker() {
+    levelButtons.forEach((button, index) => {
+      const unlocked = index <= progression.unlockedLevel;
+      const completed = progression.completedLevels[index];
+      button.disabled = !unlocked;
+      button.classList.toggle("is-locked", !unlocked);
+      button.classList.toggle("is-complete", completed);
+      button.setAttribute("aria-label", `Level ${index + 1}${completed ? " completed" : unlocked ? " unlocked" : " locked"}`);
+      button.title = completed ? `Level ${index + 1} completed` : unlocked ? `Play level ${index + 1}` : `Complete level ${index} to unlock`;
+    });
   }
 
   function resetTrainMovement() {
@@ -263,6 +337,20 @@
   function formatClock(minutes) {
     const time = ((Math.floor(minutes) % 1440) + 1440) % 1440;
     return `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`;
+  }
+
+  function updateObjectiveDisplay() {
+    if (!level || !levelAttempt || !tickets) return;
+    const departures = getTrafficMotions();
+    const clearedDepartures = departures.filter(traffic => !traffic.parked && !traffic.active).length;
+    const arrivalStatus = trainArrived
+      ? levelAttempt.arrivalDeadlineMissed ? "LATE" : "ON TIME"
+      : levelAttempt.arrivalDeadlineMissed ? "LATE" : "PENDING";
+    const lateStatus = levelAttempt.lateDepartureIds.size ? ` · ${levelAttempt.lateDepartureIds.size} late` : "";
+    levelObjective.textContent = level.objective.description;
+    objectiveProgress.textContent =
+      `Tickets ${tickets.filter(ticket => ticket.collected).length}/${tickets.length} · Arrival ${arrivalStatus} · Departures ${clearedDepartures}/${departures.length}${lateStatus} · Switches ${switchOperationsUsed}/${level.railway.switchLimit || "∞"}`;
+    levelBestScore.textContent = `BEST ${progression.bestScores[levelIndex] === null ? "—" : progression.bestScores[levelIndex]}`;
   }
 
   function getEffectiveScheduleMs() {
@@ -332,17 +420,17 @@
       arrivalStatus = motion.waiting;
     } else if (trainArrived) {
       arrivalMinutes = nowMinutes;
-      arrivalStatus = progress.arrivalDeadlineMissed ? "LATE ARRIVAL" : "AT PLATFORM";
+      arrivalStatus = levelAttempt.arrivalDeadlineMissed ? "LATE ARRIVAL" : "AT PLATFORM";
     } else if (trainVelocity > 1 || activeThrottle > 0) {
       const estimateSpeed = Math.max(trainVelocity, Math.min(level.train.speed * .65, Math.sqrt(2 * TRAIN_ACCELERATION * getDistanceToStop())));
       arrivalMinutes = nowMinutes + Math.ceil(getDistanceToStop() / Math.max(35, estimateSpeed) * 1000 / GAME_MINUTE_MS);
       arrivalStatus = trainVelocity > 1 ? trainBrakeVisual > .1 ? "BRAKING" : "IN MOTION" : "READY TO ROLL";
     }
-    if (progress.arrivalDeadlineMissed && !trainArrived) {
+    if (levelAttempt.arrivalDeadlineMissed && !trainArrived) {
       arrivalStatus = motion.waiting ? `DEADLINE MISSED · ${motion.waiting}` : "DEADLINE MISSED";
     } else if (arrivalMinutes === null && arrivalDeadlineMs !== null && arrivalStatus === "AWAITING DRIVER") {
       arrivalMinutes = CLOCK_START_MINUTES + Math.ceil(arrivalDeadlineMs / GAME_MINUTE_MS);
-      arrivalStatus = progress.arrivalDeadlineMissed ? "DEADLINE MISSED" : "DUE BY";
+      arrivalStatus = "DUE BY";
     } else if (!trainArrived && arrivalDeadlineMs !== null &&
       arrivalMinutes > CLOCK_START_MINUTES + Math.ceil(arrivalDeadlineMs / GAME_MINUTE_MS)) {
       arrivalStatus = "AT RISK";
@@ -358,7 +446,7 @@
 
     for (const traffic of getTrafficMotions()) {
       const status = document.getElementById(`traffic-status-${traffic.id}`);
-      const late = progress.lateDepartureIds.has(traffic.id);
+      const late = levelAttempt.lateDepartureIds.has(traffic.id);
       status.textContent = progress.departureCompletedIds.has(traffic.id)
         ? late ? "DEPARTED LATE" : "DEPARTED ON TIME"
         : traffic.parked ? "READY TO DEPART" : traffic.active ? "DEPARTING" : "DEPARTED";
@@ -569,17 +657,17 @@
     const progress = levelProgress[levelIndex];
     const scheduleMs = getEffectiveScheduleMs();
     const arrivalDeadlineMs = getArrivalDeadlineMs();
-    if (!progress.arrivalCompleted && !progress.arrivalDeadlineMissed &&
+    if (!trainArrived && !levelAttempt.arrivalDeadlineMissed &&
       arrivalDeadlineMs !== null && scheduleMs > arrivalDeadlineMs) {
-      progress.arrivalDeadlineMissed = true;
+      levelAttempt.arrivalDeadlineMissed = true;
       applyPenalty(`Arrival deadline missed for ${currentPlatformId}`);
     }
 
-    for (const traffic of getTrafficServices()) {
-      if (!progress.departureCompletedIds.has(traffic.id) &&
-        !progress.lateDepartureIds.has(traffic.id) &&
+    for (const traffic of getTrafficMotions()) {
+      if ((traffic.parked || traffic.active) &&
+        !levelAttempt.lateDepartureIds.has(traffic.id) &&
         traffic.deadlineMs !== undefined && scheduleMs > traffic.deadlineMs) {
-        progress.lateDepartureIds.add(traffic.id);
+        levelAttempt.lateDepartureIds.add(traffic.id);
         applyPenalty(`Departure deadline missed for ${traffic.id}`);
       }
     }
@@ -587,22 +675,71 @@
     if (trainArrived && !progress.arrivalCompleted) {
       progress.arrivalCompleted = true;
       completedSchedules++;
-      const reward = progress.arrivalDeadlineMissed ? Math.floor(ARRIVAL_REWARD / 2) : ARRIVAL_REWARD;
-      awardPoints(reward, `${level.train.id} arrived on platform ${currentPlatformId}${progress.arrivalDeadlineMissed ? " late" : ""}: +${reward} points.`);
+      const reward = levelAttempt.arrivalDeadlineMissed ? Math.floor(ARRIVAL_REWARD / 2) : ARRIVAL_REWARD;
+      awardPoints(reward, `${level.train.id} arrived on platform ${currentPlatformId}${levelAttempt.arrivalDeadlineMissed ? " late" : ""}: +${reward} points.`);
       if (levelIndex === 0 && tutorialStep === 2) showTutorialStep(3);
     }
 
     for (const traffic of getTrafficMotions()) {
       if (!traffic.parked && !traffic.active && !progress.departureCompletedIds.has(traffic.id)) {
+        const late = levelAttempt.lateDepartureIds.has(traffic.id) ||
+          (traffic.deadlineMs !== undefined && scheduleMs > traffic.deadlineMs);
+        if (late && !levelAttempt.lateDepartureIds.has(traffic.id)) {
+          levelAttempt.lateDepartureIds.add(traffic.id);
+          applyPenalty(`Departure deadline missed for ${traffic.id}`);
+        }
         progress.departureCompletedIds.add(traffic.id);
         completedSchedules++;
-        const late = progress.lateDepartureIds.has(traffic.id);
         const reward = late ? Math.floor(DEPARTURE_REWARD / 2) : DEPARTURE_REWARD;
         awardPoints(reward, `${traffic.id} departed ${late ? "late" : "on time"}: +${reward} points.`);
       }
     }
     const allDeparturesCompleted = getTrafficServices().every(traffic => progress.departureCompletedIds.has(traffic.id));
     if (levelIndex === 0 && tutorialStep === 3 && allDeparturesCompleted) dismissTutorial();
+    const departuresCleared = getTrafficMotions().every(traffic => !traffic.parked && !traffic.active);
+    if (state === "playing" && playerAtTrain && trainArrived &&
+      tickets.every(ticket => ticket.collected) &&
+      (!level.objective.requireDepartures || departuresCleared)) {
+      finishLevel();
+    }
+  }
+
+  function finishLevel() {
+    if (state === "won") return;
+    state = "won";
+    const objective = level.objective;
+    const perfect = penaltyCount === levelAttempt.penaltyCountAtStart &&
+      !levelAttempt.arrivalDeadlineMissed && levelAttempt.lateDepartureIds.size === 0;
+    let reward = 0;
+    if (!progression.rewardClaimed[levelIndex]) {
+      reward = objective.completionReward + (perfect ? objective.perfectBonus : 0);
+      score += reward;
+      progression.rewardClaimed[levelIndex] = true;
+    }
+
+    progression.completedLevels[levelIndex] = true;
+    progression.unlockedLevel = Math.max(
+      progression.unlockedLevel,
+      Math.min(levelIndex + 1, levels.length - 1)
+    );
+    const runScore = score - levelAttempt.scoreAtStart;
+    const previousBest = progression.bestScores[levelIndex];
+    progression.bestScores[levelIndex] = previousBest === null
+      ? runScore
+      : Math.max(previousBest, runScore);
+    const saved = saveProgression();
+    updateLevelPicker();
+    updateHud();
+
+    const nextLevelMessage = levelIndex < levels.length - 1
+      ? `Level ${levelIndex + 2} unlocked!`
+      : "Campaign complete!";
+    message.textContent = `${level.name} objective complete. ${reward ? `+${reward} completion reward. ` : ""}${nextLevelMessage}`;
+    const note = document.getElementById("dispatch-note");
+    note.classList.toggle("is-warning", !saved);
+    note.textContent = saved
+      ? `${perfect ? "Perfect objective" : "Objective"} cleared · best level score ${progression.bestScores[levelIndex]}${reward ? ` · +${reward} bonus points` : ""}. Progress saved.`
+      : "Objective complete, but progress could not be saved. Check browser storage settings.";
   }
 
   function initializeTutorial() {
@@ -658,6 +795,7 @@
       lastHudSecond = totalSeconds;
       hudTimer.textContent = `${String(elapsedMinutes).padStart(2, "0")}:${String(elapsedSeconds).padStart(2, "0")}`;
     }
+    updateObjectiveDisplay();
   }
 
   function updateDriveDisplay() {
@@ -957,7 +1095,7 @@
         <li><span>↑</span><div><strong>Hop between platforms</strong><br>Press Space, ↑, or W to jump.</div></li>
         <li><span>✦</span><div><strong>Collect every golden ticket</strong><br>Then head to the train to finish the station.</div></li>
         <li><span>↗</span><div><strong>Drive the arriving train</strong><br>Hold I or use the throttle; hold K or use the brake. The train stops at its assigned platform.</div></li>
-        <li><span>01</span><div><strong>Three stations, one journey</strong><br>Choose a station from the game screen whenever you like.</div></li>
+        <li><span>01</span><div><strong>Unlock the railway campaign</strong><br>Complete each station objective to unlock the next level. Your progress and best scores are saved on this device.</div></li>
       </ul>`
     },
     settings: {
@@ -1070,8 +1208,13 @@
           ? "The train is braking — please stand behind the line."
           : trainVelocity > 1 ? "Your train is approaching. Hang on!" : "The train is waiting for the driver.";
       } else if (collectedAll) {
-        state = "won";
-        message.textContent = levelIndex === levels.length - 1 ? "All aboard! You completed every station!" : "All aboard! Choose your next station.";
+        playerAtTrain = true;
+        const remainingDepartures = getTrafficMotions().filter(traffic => traffic.parked || traffic.active).length;
+        if (level.objective.requireDepartures && remainingDepartures > 0) {
+          message.textContent = `Train is ready. Wait for ${remainingDepartures} scheduled departure${remainingDepartures === 1 ? "" : "s"} to clear.`;
+        } else {
+          message.textContent = "Train ready. Completing the station objective…";
+        }
       } else {
         message.textContent = "The train is waiting — find every ticket first!";
       }
@@ -1706,10 +1849,10 @@
       ctx.textAlign = "center";
       ctx.fillStyle = "#203d51";
       ctx.font = "800 27px 'DM Sans', sans-serif";
-      ctx.fillText(levelIndex === levels.length - 1 ? "Journey complete!" : "All aboard!", WIDTH / 2, 244);
+      ctx.fillText(levelIndex === levels.length - 1 ? "Campaign complete!" : "Station objective cleared!", WIDTH / 2, 244);
       ctx.fillStyle = "#66808c";
       ctx.font = "14px 'DM Sans', sans-serif";
-      ctx.fillText(levelIndex === levels.length - 1 ? "You made every connection." : "Choose another station below to keep playing.", WIDTH / 2, 278);
+      ctx.fillText(levelIndex === levels.length - 1 ? "All three stations are complete." : `Level ${levelIndex + 2} is unlocked.`, WIDTH / 2, 278);
       ctx.textAlign = "start";
     }
   }
