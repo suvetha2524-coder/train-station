@@ -8,14 +8,76 @@
     <link rel="stylesheet" href="style.css">
     <script src="script.js" defer></script>
   </head>
-  <body>
+  <body class="menu-open">
+    <section class="main-menu" id="main-menu" aria-label="Platform Express main menu">
+      <div class="menu-sky" aria-hidden="true">
+        <div class="menu-moon"></div>
+        <div class="menu-stars"></div>
+        <div class="menu-cloud cloud-one"></div>
+        <div class="menu-cloud cloud-two"></div>
+        <div class="menu-hills"></div>
+        <div class="menu-station">
+          <div class="station-roof"></div>
+          <div class="station-sign">PLATFORM 01 <span>→</span></div>
+          <div class="station-columns"><i></i><i></i><i></i><i></i><i></i></div>
+          <div class="station-windows"><i></i><i></i><i></i><i></i><i></i></div>
+        </div>
+        <div class="menu-train">
+          <div class="train-light"></div>
+          <div class="train-window"><i></i><i></i><i></i><i></i></div>
+          <div class="train-door"></div>
+          <div class="train-wheels"><i></i><i></i><i></i><i></i></div>
+          <div class="train-smoke"></div>
+        </div>
+        <div class="menu-platform"></div>
+        <div class="menu-rails"><i></i><i></i></div>
+      </div>
+
+      <header class="menu-header">
+        <a class="menu-brand" href="#" aria-label="Platform Express">
+          <span class="menu-brand-icon" aria-hidden="true">✦</span>
+          PLATFORM <b>EXPRESS</b>
+        </a>
+        <span class="menu-live"><i></i> ALL ABOARD</span>
+      </header>
+
+      <div class="menu-content">
+        <div class="menu-copy">
+          <p class="menu-kicker"><span></span> YOUR LITTLE RAILWAY ADVENTURE</p>
+          <h1>Platform<br><em>Express</em></h1>
+          <p class="menu-description">Chase golden tickets, find your way across three charming stations, and catch the train waiting just for you.</p>
+          <button class="menu-play" id="play-game" type="button">
+            <span class="play-symbol" aria-hidden="true">▶</span>
+            <span>Start your journey<small>THREE STATIONS AWAIT</small></span>
+            <span class="play-arrow" aria-hidden="true">↗</span>
+          </button>
+          <nav class="menu-links" aria-label="Main menu">
+            <button type="button" data-panel="instructions"><span>01</span> Instructions <b>↗</b></button>
+            <button type="button" data-panel="settings"><span>02</span> Settings <b>↗</b></button>
+            <button type="button" data-panel="credits"><span>03</span> Credits <b>↗</b></button>
+          </nav>
+        </div>
+        <div class="menu-stamp" aria-hidden="true">
+          <span>EST.</span><strong>2025</strong><i>✦</i><small>TAKE THE<br>SCENIC ROUTE</small>
+        </div>
+      </div>
+      <div class="menu-footer"><span>NO RUSH. THE TRAIN CAN WAIT.</span><span>MADE FOR THE JOY OF THE JOURNEY <b>✦</b></span></div>
+    </section>
+
+    <dialog class="menu-dialog" id="menu-dialog" aria-labelledby="dialog-title">
+      <button class="dialog-close" id="dialog-close" type="button" aria-label="Close dialog">×</button>
+      <p class="dialog-eyebrow">PLATFORM EXPRESS</p>
+      <h2 id="dialog-title"></h2>
+      <div class="dialog-body" id="dialog-body"></div>
+    </dialog>
+
     <main class="game-shell">
       <header class="topbar">
         <a class="brand" href="#" aria-label="Platform Express home">
           <span class="brand-mark" aria-hidden="true">↗</span>
           <span>PLATFORM <strong>EXPRESS</strong></span>
         </a>
-        <p class="top-note">A tiny station adventure</p>
+        <button class="back-menu" id="back-menu" type="button">← <span>Main menu</span></button>
       </header>
 
       <section class="game-card" aria-label="Train station game">

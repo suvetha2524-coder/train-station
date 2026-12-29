@@ -2,6 +2,8 @@
 
 A responsive 2D train-station platform game built with HTML, CSS, vanilla JavaScript, and the HTML canvas API. No build step or dependencies are required.
 
+The animated main menu includes Play, Instructions, Settings, and Credits, with a moving train and a toggle for animated scenery.
+
 ## Run the game
 
 Open `index.html` in a modern browser. For local development, you can also serve this folder with any static web server.

@@ -9,6 +9,10 @@
   const levelButtons = [...document.querySelectorAll(".level-button")];
   const restartButton = document.getElementById("restart");
   const touchButtons = [...document.querySelectorAll("[data-control]")];
+  const mainMenu = document.getElementById("main-menu");
+  const menuDialog = document.getElementById("menu-dialog");
+  const dialogTitle = document.getElementById("dialog-title");
+  const dialogBody = document.getElementById("dialog-body");
 
   const WIDTH = 960;
   const HEIGHT = 540;
@@ -97,6 +101,63 @@
   });
   restartButton.addEventListener("click", () => startLevel(levelIndex));
   levelButtons.forEach(button => button.addEventListener("click", () => startLevel(Number(button.dataset.level))));
+
+  document.getElementById("play-game").addEventListener("click", () => {
+    document.body.classList.remove("menu-open");
+    mainMenu.classList.add("is-leaving");
+    window.setTimeout(() => mainMenu.classList.add("is-hidden"), 560);
+  });
+
+  document.getElementById("back-menu").addEventListener("click", () => {
+    keys.left = keys.right = keys.jump = false;
+    document.body.classList.add("menu-open");
+    mainMenu.classList.remove("is-hidden");
+    requestAnimationFrame(() => mainMenu.classList.remove("is-leaving"));
+  });
+
+  const menuPanels = {
+    instructions: {
+      title: "How to play",
+      content: `<ul class="instruction-list">
+        <li><span>↔</span><div><strong>Move along the platform</strong><br>Use ← / → or A / D.</div></li>
+        <li><span>↑</span><div><strong>Hop between platforms</strong><br>Press Space, ↑, or W to jump.</div></li>
+        <li><span>✦</span><div><strong>Collect every golden ticket</strong><br>Then head to the train to finish the station.</div></li>
+        <li><span>01</span><div><strong>Three stations, one journey</strong><br>Choose a station from the game screen whenever you like.</div></li>
+      </ul>`
+    },
+    settings: {
+      title: "A few preferences",
+      content: `<div class="settings-list">
+        <label class="setting-row"><span><strong>Animated scenery</strong><small>Train, drifting clouds, and twinkling sky</small></span><input id="motion-setting" type="checkbox" checked></label>
+        <p>Keyboard and touch controls are both ready to use. Your station progress stays right where you left it when you return to the menu.</p>
+      </div>`
+    },
+    credits: {
+      title: "Made for the journey",
+      content: `<p class="credits-note">Platform Express is a little original canvas game about taking the scenic route. Built with HTML, CSS, and JavaScript — all aboard, no rush.</p><p>Thank you for playing. May your tickets be shiny and your connections easy.</p>`
+    }
+  };
+
+  document.querySelectorAll("[data-panel]").forEach(button => {
+    button.addEventListener("click", () => {
+      const panel = menuPanels[button.dataset.panel];
+      dialogTitle.textContent = panel.title;
+      dialogBody.innerHTML = panel.content;
+      menuDialog.showModal();
+      const motionSetting = document.getElementById("motion-setting");
+      if (motionSetting) {
+        motionSetting.checked = !document.body.classList.contains("motion-off");
+        motionSetting.addEventListener("change", () => {
+          document.body.classList.toggle("motion-off", !motionSetting.checked);
+        });
+      }
+    });
+  });
+
+  document.getElementById("dialog-close").addEventListener("click", () => menuDialog.close());
+  menuDialog.addEventListener("click", event => {
+    if (event.target === menuDialog) menuDialog.close();
+  });
 
   touchButtons.forEach(button => {
     const control = button.dataset.control;
