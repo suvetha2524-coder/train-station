@@ -94,7 +94,7 @@
         </div>
 
         <div class="canvas-wrap">
-          <canvas id="game" width="960" height="540" aria-label="Platform game. Collect tickets and board the train.">
+          <canvas id="game" width="960" height="540" aria-label="Platform game. Collect tickets, board the train, and click a railway signal to change its aspect.">
             Your browser does not support HTML canvas.
           </canvas>
           <div class="canvas-hint" id="game-message" aria-live="polite">Collect every ticket, then hop aboard!</div>
@@ -140,7 +140,7 @@
             <tbody id="service-board"></tbody>
           </table>
         </div>
-        <p class="dispatch-note" id="dispatch-note" aria-live="polite">Assign the incoming service to an available platform. Occupied routes stay protected by red signals.</p>
+        <p class="dispatch-note" id="dispatch-note" aria-live="polite">Click a signal on the canvas to toggle it. Red stops trains; green clears movement only when its route is unoccupied. Assign the arriving service to an available platform.</p>
       </section>
 
       <footer>Take it easy. The train can wait. <span aria-hidden="true">✦</span></footer>

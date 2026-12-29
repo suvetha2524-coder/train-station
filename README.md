@@ -6,7 +6,7 @@ The animated main menu includes Play, Instructions, Settings, and Credits, with 
 
 Each station also has a distinct train livery and service ID. Trains arrive from different directions, decelerate with animated braking effects, and must stop before boarding is enabled.
 
-The canvas includes three signposted platforms, parallel tracks, connected junctions, route signals, and block occupancy. Services reserve the blocks on their routes; incoming trains wait at a red signal until the route is clear.
+The canvas includes three signposted platforms, parallel tracks, connected junctions, clickable red/green route signals, and block occupancy. Services reserve the blocks on their routes; incoming trains wait at a red signal until the route is clear.
 
 The live service board shows train IDs, destinations, and estimated arrival/departure times. Assign the arriving service to a clear platform from the board; platform routes are calculated through connected junctions, occupied choices are disabled, and route-block checks hold trains safely at red signals when needed.
 

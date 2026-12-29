@@ -39,7 +39,7 @@
         tracks: [{ id: "T1", name: "NORTH", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }, { id: "T3", name: "FREIGHT", y: 532 }],
         platforms: [{ id: "P1", track: "T1", x: 120, stopX: 1370, label: "NORTH LOCAL" }, { id: "P2", track: "T2", x: 630, stopX: 1190, label: "CITY EXPRESS" }, { id: "P3", track: "T3", x: 1050, stopX: 700, label: "FREIGHT LINE" }],
         defaultPlatform: "P2",
-        junctions: [{ id: "J1", from: "T1", to: "T2", x: 1430 }, { id: "J2", from: "T2", to: "T3", x: 860 }],
+        junctions: [{ id: "J1", from: "T1", to: "T2", x: 1290 }, { id: "J2", from: "T2", to: "T3", x: 860 }],
         traffic: { id: "CITY-62", destination: "River Junction", route: ["T2", "T3"], x: 1320, width: 210, direction: -1, speed: 520, departAfter: 1800, body: "#5e9d8d" }
       },
       platforms: [{ x: 230, y: 380, w: 145 }, { x: 465, y: 330, w: 155 }, { x: 720, y: 385, w: 145 }, { x: 935, y: 330, w: 145 }],
@@ -92,6 +92,8 @@
   let cameraX = 0;
   let state = "playing";
   let jumpQueued = false;
+  let signalOverrides = {};
+  let signalHitAreas = [];
   let lastTime = 0;
   let elapsed = 0;
   let levelStartedAt = 0;
@@ -109,6 +111,8 @@
     scheduleStartedAt = elapsed;
     trainWaitStartedAt = null;
     trainTotalWaitMs = 0;
+    signalOverrides = {};
+    signalHitAreas = [];
     currentPlatformId = level.railway.defaultPlatform;
     const assignedPlatform = level.railway.platforms.find(platform => platform.id === currentPlatformId);
     trainStopX = assignedPlatform.stopX;
@@ -354,6 +358,81 @@
     return candidateSegments.some(segment => blocksForSegment(segment).some(block => occupied.has(block)));
   }
 
+  function isJunctionOccupied(junction) {
+    const occupied = getOccupiedRailBlocks();
+    const blockLength = level.railway.blockLength;
+    const centerBlock = Math.floor(junction.x / blockLength);
+    for (const track of [junction.from, junction.to]) {
+      for (const block of [centerBlock - 1, centerBlock, centerBlock + 1]) {
+        if (occupied.has(`${track}:${block}`)) return true;
+      }
+    }
+    return false;
+  }
+
+  function getSignalAspect(junction) {
+    if (isJunctionOccupied(junction)) return "red";
+    return signalOverrides[junction.id] || "green";
+  }
+
+  function isSignalBlockingMotion(nextX) {
+    const currentX = getTrainMotion().x;
+    const direction = level.train.direction;
+    const currentFront = direction > 0 ? currentX + TRAIN_WIDTH : currentX;
+    const nextFront = direction > 0 ? nextX + TRAIN_WIDTH : nextX;
+    return getRouteJunctions(trainRoute).some(junction => {
+      const signalLine = junction.x - direction * 10;
+      const crossesRedSignal = direction > 0
+        ? currentFront < signalLine && nextFront >= signalLine
+        : currentFront > signalLine && nextFront <= signalLine;
+      return crossesRedSignal && getSignalAspect(junction) === "red";
+    });
+  }
+
+  function getSignalHit(pointX, pointY) {
+    let nearest = null;
+    let nearestDistance = Infinity;
+    for (const area of signalHitAreas) {
+      if (pointX < area.x || pointX > area.x + area.width || pointY < area.y || pointY > area.y + area.height) continue;
+      const distance = Math.abs(pointX - (area.x + area.width / 2)) + Math.abs(pointY - (area.y + area.height / 2));
+      if (distance < nearestDistance) {
+        nearest = area;
+        nearestDistance = distance;
+      }
+    }
+    return nearest;
+  }
+
+  function canvasSignalPoint(event) {
+    const rect = canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return { x: -Infinity, y: -Infinity };
+    return {
+      x: (event.clientX - rect.left) * WIDTH / rect.width + cameraX,
+      y: (event.clientY - rect.top) * HEIGHT / rect.height
+    };
+  }
+
+  canvas.addEventListener("click", event => {
+    const point = canvasSignalPoint(event);
+    const target = getSignalHit(point.x, point.y);
+    if (!target) return;
+    const junction = level.railway.junctions.find(item => item.id === target.junctionId);
+    const occupied = isJunctionOccupied(junction);
+    if (occupied) {
+      signalOverrides[junction.id] = "red";
+      document.getElementById("dispatch-note").textContent = `${junction.id} stays RED: its connected route is occupied.`;
+      return;
+    }
+    const nextAspect = getSignalAspect(junction) === "green" ? "red" : "green";
+    signalOverrides[junction.id] = nextAspect;
+    document.getElementById("dispatch-note").textContent = `${junction.id} set to ${nextAspect.toUpperCase()}. ${nextAspect === "red" ? "The incoming train will stop at this signal." : "The junction is clear for its assigned route."}`;
+  });
+
+  canvas.addEventListener("pointermove", event => {
+    const point = canvasSignalPoint(event);
+    canvas.style.cursor = getSignalHit(point.x, point.y) ? "pointer" : "default";
+  });
+
   function getRouteTrackY(x, width, route, direction, junctions = getRouteJunctions(route)) {
     const tracks = level.railway.tracks;
     const front = direction > 0 ? x + width : x;
@@ -509,7 +588,7 @@
 
     const collectedAll = tickets.every(ticket => ticket.collected);
     const lookAheadMotion = getTrainMotion(Math.max(16, dt * 16.67));
-    if (isRouteBlocked(lookAheadMotion.x)) {
+    if (isRouteBlocked(lookAheadMotion.x) || isSignalBlockingMotion(lookAheadMotion.x)) {
       if (trainWaitStartedAt === null) trainWaitStartedAt = elapsed;
     } else if (trainWaitStartedAt !== null) {
       trainTotalWaitMs += elapsed - trainWaitStartedAt;
@@ -850,17 +929,17 @@
   }
 
   function drawSignals() {
-    const occupied = getOccupiedRailBlocks();
+    signalHitAreas = [];
     for (const junction of level.railway.junctions) {
-      const signalX = junction.x - level.train.direction * 92;
-      const block = Math.floor(junction.x / level.railway.blockLength);
-      const blockedRoute = occupied.has(`${junction.from}:${block}`) || occupied.has(`${junction.to}:${block}`);
+      const signalX = junction.x - level.train.direction * 10;
+      const aspect = getSignalAspect(junction);
+      const blocked = aspect === "red";
       for (const trackId of [junction.from, junction.to]) {
         const track = level.railway.tracks.find(item => item.id === trackId);
-        const blocked = blockedRoute && (trainRoute.includes(trackId) || junction.to === trackId);
         const green = !blocked;
         const activeColor = green ? "#72e0a0" : "#ff746e";
         const top = track.y - 38;
+        signalHitAreas.push({ junctionId: junction.id, x: signalX - 10, y: top - 4, width: 30, height: 45 });
         const glow = ctx.createRadialGradient(signalX + 5, top + 12, 1, signalX + 5, top + 12, 22);
         glow.addColorStop(0, green ? "#72e0a088" : "#ff746e88");
         glow.addColorStop(1, "#00000000");
