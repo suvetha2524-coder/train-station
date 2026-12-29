@@ -21,7 +21,7 @@ body {
 }
 
 button { font: inherit; }
-button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible {
+button:focus-visible, select:focus-visible, input:focus-visible, a:focus-visible, canvas:focus-visible {
   outline: 3px solid #68bfa6;
   outline-offset: 3px;
 }
@@ -362,9 +362,24 @@ body.menu-open .game-shell { display: none; }
 .dialog-eyebrow { margin: 0 0 7px; color: #a18052; font: 9px "DM Mono", monospace; letter-spacing: .16em; }
 .menu-dialog h2 { margin: 0 38px 16px 0; color: #23384a; font-size: 27px; letter-spacing: -.04em; }
 .dialog-body { color: #657480; font-size: 13px; line-height: 1.7; }
-.instruction-list { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
-.instruction-list li { display: flex; align-items: center; gap: 11px; }
-.instruction-list li > span { display: grid; width: 31px; height: 31px; flex: 0 0 31px; place-items: center; border-radius: 8px; background: #f1e7d4; color: #a17542; font-size: 14px; }
+.interactive-guide { display: grid; gap: 14px; }
+.guide-progress { display: grid; gap: 7px; color: #a18052; font: 9px "DM Mono", monospace; letter-spacing: .12em; }
+.guide-progress-track { height: 5px; overflow: hidden; border-radius: 4px; background: #eee5d7; }
+.guide-progress-track > span { display: block; width: 20%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #41a98b, #9ac59f); transition: width .2s ease; }
+.guide-step { display: grid; grid-template-columns: 39px 1fr; gap: 12px; align-items: start; min-height: 104px; padding: 15px; border: 1px solid #eee5d7; border-radius: 11px; background: linear-gradient(135deg, #fffdf8, #f8f6ef); }
+.guide-step-number { display: grid; width: 37px; height: 37px; place-items: center; border-radius: 10px; background: #e8f3ed; color: #368a73; font: 600 13px "DM Mono", monospace; }
+.guide-step h3 { margin: 0 0 5px; color: #304b5c; font-size: 14px; line-height: 1.35; }
+.guide-step p { margin: 0; color: #71818a; font-size: 11px; line-height: 1.55; }
+.guide-inputs { display: grid; gap: 8px; }
+.guide-inputs p { display: grid; grid-template-columns: 92px 1fr; gap: 8px; margin: 0; color: #74838a; font-size: 10px; line-height: 1.5; }
+.guide-inputs strong { color: #456b5e; font: 9px "DM Mono", monospace; letter-spacing: .04em; text-transform: uppercase; }
+.guide-navigation { display: flex; justify-content: space-between; gap: 10px; }
+.guide-navigation button { min-height: 35px; padding: 0 12px; border: 1px solid #dfe8df; border-radius: 7px; background: #fff; color: #526b70; font-size: 11px; font-weight: 700; cursor: pointer; transition: background .15s, border-color .15s, transform .15s; }
+.guide-navigation button:hover:not(:disabled) { transform: translateY(-1px); border-color: #9acdbd; background: #f5faf6; color: #287c68; }
+.guide-navigation button:disabled { opacity: .45; cursor: not-allowed; }
+.guide-navigation button:last-child { border-color: #389f84; background: #389f84; color: white; }
+.guide-navigation button:last-child:hover { border-color: #2f896f; background: #2f896f; color: white; }
+.guide-footnote { margin: -5px 0 0; color: #98a2a3; font-size: 9px; text-align: center; }
 .settings-list { display: grid; gap: 13px; }
 .setting-row { display: flex; align-items: center; justify-content: space-between; gap: 15px; padding: 11px 0; border-bottom: 1px solid #eee5d7; }
 .setting-row small { display: block; color: #8c989e; font-size: 11px; }
@@ -423,6 +438,12 @@ body.motion-off .menu-sky::after, body.motion-off .menu-cloud, body.motion-off .
   .menu-footer { right: 17px; bottom: 17px; left: 17px; font-size: 7px; letter-spacing: .06em; }
   .menu-footer span:last-child { max-width: 45%; text-align: right; }
   .menu-dialog { padding: 26px 21px; }
+}
+@media (max-width: 420px) {
+  .guide-step { grid-template-columns: 32px 1fr; gap: 9px; padding: 12px; }
+  .guide-step-number { width: 31px; height: 31px; }
+  .guide-inputs p { grid-template-columns: 1fr; gap: 2px; }
+  .toolbar-actions .pause-button span, .toolbar-actions .restart-button span { display: none; }
 }
 @keyframes train-arrive-mobile { 0%, 15% { transform: translateX(35vw); } 40%, 76% { transform: translateX(0); } 94%, 100% { transform: translateX(-65vw); } }
 @media (prefers-reduced-motion: reduce) {

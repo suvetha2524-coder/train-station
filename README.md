@@ -44,6 +44,9 @@ train-station/
 
 - Move with **Left/Right Arrow** or **A/D**.
 - Jump with **Space**, **Up Arrow**, or **W**.
+- Open **Instructions** from the main menu or **Guide** in-game to step through movement, schedules/platform assignment, signals/switches, and driving. The in-game guide pauses play and resumes when closed.
+- Assign platforms with the service-board menu and **Assign** button. Keyboard users can Tab to the menu, choose with the arrow keys, then Tab to **Assign** and press Enter.
+- Click a canvas signal to toggle it, or focus the canvas and use **[ / ]** to choose a junction and **Enter** to toggle it. Occupied routes remain protected; later levels limit switch operations.
 - Accelerate the arriving train by holding **I** or moving the throttle slider.
 - Brake with **K** or the brake slider; begin braking before the stopping point for a smooth arrival.
 - Sound the train horn with **H** or the **HORN** button. Adjust music, train, announcement, and interface volumes in **Settings**.

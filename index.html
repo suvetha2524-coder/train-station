@@ -115,7 +115,7 @@
         </section>
 
         <div class="canvas-wrap">
-          <canvas id="game" width="960" height="540" aria-label="Platform game. Collect tickets, board the train, and click a railway signal to change its aspect.">
+          <canvas id="game" width="960" height="540" tabindex="0" aria-label="Interactive station canvas. Collect tickets, click signals with a mouse, or focus this canvas and press left or right bracket to select a signal and Enter to toggle it.">
             Your browser does not support HTML canvas.
           </canvas>
           <div class="canvas-hint" id="game-message" aria-live="polite">Collect every ticket, then hop aboard!</div>
@@ -129,6 +129,7 @@
             <button class="level-button" data-level="2" type="button" aria-pressed="false" disabled>03</button>
           </nav>
           <div class="toolbar-actions">
+            <button class="pause-button" id="guide-game" type="button" aria-label="Open interactive controls guide">? <span>Guide</span></button>
             <button class="pause-button" id="pause-game" type="button" aria-label="Pause game" title="Pause or resume with P or Escape">Ⅱ <span>Pause</span></button>
             <button class="restart-button" id="restart" type="button" aria-label="Restart level">↻ <span>Restart</span></button>
           </div>

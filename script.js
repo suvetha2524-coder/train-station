@@ -432,8 +432,10 @@
   let cameraX = 0;
   let state = "playing";
   let jumpQueued = false;
+  let resumeAfterGuide = false;
   let signalOverrides = {};
   let signalHitAreas = [];
+  let selectedSignalIndex = 0;
   let smokeParticles = [];
   let smokeEmissionMs = 0;
   let lastPenaltyReason = "";
@@ -556,6 +558,97 @@
     requestAnimationFrame(() => mainMenu.classList.remove("is-leaving"));
   }
 
+  function openInstructionGuide(pauseWhileOpen) {
+    const steps = [
+      {
+        title: "Move around the station",
+        detail: "Walk along the platform and jump between levels to collect every golden ticket before boarding.",
+        keyboard: "← / → or A / D to walk · Space, ↑, or W to jump",
+        pointer: "Use the on-screen arrow and jump buttons on small touch screens."
+      },
+      {
+        title: "Read the service board",
+        detail: "Check each train ID, destination, priority, and arrival/departure time. Assign the arriving train to a free platform that connects to its route.",
+        keyboard: "Tab to the platform menu · ↑ / ↓ to choose · Tab to Assign · Enter to confirm",
+        pointer: "Choose an available platform from the menu, then click Assign. Busy platforms are disabled."
+      },
+      {
+        title: "Set signals and switches",
+        detail: "Green clears a safe route; red holds trains. A signal will not clear an occupied route. Levels 2 and 3 limit successful switch operations.",
+        keyboard: "Focus the game canvas with Tab · [ / ] to select a junction · Enter to toggle its signal",
+        pointer: "Click a signal lamp on the station canvas. The outlined signal is selected for keyboard control."
+      },
+      {
+        title: "Drive with care",
+        detail: "Once the arrival is assigned, accelerate smoothly and brake early. The train follows its assigned route and assists with stopping at the platform.",
+        keyboard: "Hold I to accelerate · Hold K to brake",
+        pointer: "Drag the Throttle and Brake sliders in the driver's cab. You can also focus a slider and adjust it with arrow keys."
+      },
+      {
+        title: "Complete each station",
+        detail: "Collect every ticket, safely receive the arrival, and let scheduled departures clear before deadlines. Completing a station unlocks the next level.",
+        keyboard: "P or Escape to pause/resume · H to sound the horn",
+        pointer: "Use Pause, Restart, and the level buttons in the toolbar. Open this Guide at any time for a paused walkthrough."
+      }
+    ];
+    resumeAfterGuide = Boolean(pauseWhileOpen && state === "playing");
+    if (resumeAfterGuide) pauseGame();
+    dialogTitle.textContent = "Interactive controls guide";
+    dialogBody.innerHTML = `<section class="interactive-guide" aria-label="Interactive gameplay instructions">
+      <div class="guide-progress">
+        <span id="guide-counter" aria-live="polite"></span>
+        <div class="guide-progress-track" role="progressbar" aria-label="Guide progress" aria-valuemin="1" aria-valuemax="${steps.length}" aria-valuenow="1"><span id="guide-progress-fill"></span></div>
+      </div>
+      <article class="guide-step" aria-live="polite">
+        <span class="guide-step-number" id="guide-step-number"></span>
+        <div><h3 id="guide-step-title"></h3><p id="guide-step-detail"></p></div>
+      </article>
+      <div class="guide-inputs">
+        <p><strong>Keyboard</strong><span id="guide-keyboard"></span></p>
+        <p><strong>Mouse / touch</strong><span id="guide-pointer"></span></p>
+      </div>
+      <div class="guide-navigation">
+        <button id="guide-previous" type="button">← Previous</button>
+        <button id="guide-next" type="button">Next →</button>
+      </div>
+      <p class="guide-footnote">Five short steps · use Previous / Next to explore, then close the guide to continue.</p>
+    </section>`;
+    menuDialog.showModal();
+
+    let activeStep = 0;
+    const counter = document.getElementById("guide-counter");
+    const progressTrack = dialogBody.querySelector(".guide-progress-track");
+    const progressFill = document.getElementById("guide-progress-fill");
+    const previousButton = document.getElementById("guide-previous");
+    const nextButton = document.getElementById("guide-next");
+    const renderStep = () => {
+      const step = steps[activeStep];
+      counter.textContent = `STEP ${activeStep + 1} / ${steps.length}`;
+      progressTrack.setAttribute("aria-valuenow", String(activeStep + 1));
+      progressFill.style.width = `${(activeStep + 1) / steps.length * 100}%`;
+      document.getElementById("guide-step-number").textContent = String(activeStep + 1).padStart(2, "0");
+      document.getElementById("guide-step-title").textContent = step.title;
+      document.getElementById("guide-step-detail").textContent = step.detail;
+      document.getElementById("guide-keyboard").textContent = step.keyboard;
+      document.getElementById("guide-pointer").textContent = step.pointer;
+      previousButton.disabled = activeStep === 0;
+      nextButton.textContent = activeStep === steps.length - 1 ? "Done ✓" : "Next →";
+    };
+    previousButton.addEventListener("click", () => {
+      if (activeStep > 0) activeStep--;
+      renderStep();
+    });
+    nextButton.addEventListener("click", () => {
+      if (activeStep < steps.length - 1) {
+        activeStep++;
+        renderStep();
+      } else {
+        menuDialog.close();
+      }
+    });
+    renderStep();
+  }
+
   function startLevel(index) {
     if (!Number.isInteger(index) || index < 0 || index >= levels.length || index > progression.unlockedLevel) return;
     levelIndex = index;
@@ -573,6 +666,7 @@
     lastHudSecond = -1;
     signalOverrides = {};
     signalHitAreas = [];
+    selectedSignalIndex = 0;
     smokeParticles = [];
     smokeEmissionMs = 0;
     lastPenaltyReason = "";
@@ -586,7 +680,7 @@
     const switchGuidance = level.railway.switchLimit
       ? ` This station allows ${level.railway.switchLimit} successful signal/switch operations; watch the HUD allowance.`
       : "";
-    dispatchNote.textContent = `Click a signal on the canvas to toggle it. Red stops trains; green clears movement only when its route is unoccupied. Assign the arriving service to an available platform.${switchGuidance}`;
+    dispatchNote.textContent = `Click a signal to toggle it, or focus the canvas and use [ / ] then Enter. Green only clears a safe route. Assign an available platform from the service board.${switchGuidance}`;
     currentPlatformId = level.railway.defaultPlatform;
     const assignedPlatform = level.railway.platforms.find(platform => platform.id === currentPlatformId);
     trainStopX = assignedPlatform.stopX;
@@ -1417,12 +1511,9 @@
     };
   }
 
-  canvas.addEventListener("click", event => {
-    if (state !== "playing" || document.body.classList.contains("menu-open")) return;
-    const point = canvasSignalPoint(event);
-    const target = getSignalHit(point.x, point.y);
-    if (!target) return;
-    const junction = level.railway.junctions.find(item => item.id === target.junctionId);
+  function operateSignal(junctionId) {
+    const junction = level.railway.junctions.find(item => item.id === junctionId);
+    if (!junction) return;
     const occupied = isJunctionOccupied(junction);
     if (occupied) {
       signalOverrides[junction.id] = "red";
@@ -1448,6 +1539,23 @@
     handleTutorialSignal(junction.id, nextAspect);
     const switchStatus = switchLimit ? ` Switch operations: ${switchOperationsUsed}/${switchLimit}.` : "";
     document.getElementById("dispatch-note").textContent = `${junction.id} set to ${nextAspect.toUpperCase()}. ${nextAspect === "red" ? "The incoming train will stop at this signal." : "The junction is clear for its assigned route."}${switchStatus}`;
+  }
+
+  function moveSignalSelection(direction) {
+    const junctions = level.railway.junctions;
+    if (!junctions.length) return;
+    selectedSignalIndex = (selectedSignalIndex + direction + junctions.length) % junctions.length;
+    document.getElementById("dispatch-note").textContent =
+      `Selected ${junctions[selectedSignalIndex].id}. Press Enter to toggle its signal; unsafe routes remain blocked.`;
+  }
+
+  canvas.addEventListener("click", event => {
+    if (state !== "playing" || document.body.classList.contains("menu-open")) return;
+    const point = canvasSignalPoint(event);
+    const target = getSignalHit(point.x, point.y);
+    if (!target) return;
+    selectedSignalIndex = level.railway.junctions.findIndex(item => item.id === target.junctionId);
+    operateSignal(target.junctionId);
   });
 
   canvas.addEventListener("pointermove", event => {
@@ -1479,12 +1587,32 @@
   function setKey(event, pressed) {
     const key = event.key.toLowerCase();
     if ((key === "p" || key === "escape") && pressed && !event.repeat &&
-      !document.body.classList.contains("menu-open")) {
+      !document.body.classList.contains("menu-open") && !menuDialog.open) {
       event.preventDefault();
       togglePause();
       return;
     }
     if (state !== "playing" || document.body.classList.contains("menu-open")) return;
+    if (event.target instanceof HTMLElement &&
+      event.target.closest("input, select, textarea, [contenteditable='true']")) return;
+    if (pressed && !event.repeat && (event.target === document.body || event.target === canvas)) {
+      if (key === "[") {
+        event.preventDefault();
+        moveSignalSelection(-1);
+        return;
+      }
+      if (key === "]") {
+        event.preventDefault();
+        moveSignalSelection(1);
+        return;
+      }
+      if (key === "enter") {
+        event.preventDefault();
+        const junction = level.railway.junctions[selectedSignalIndex];
+        if (junction) operateSignal(junction.id);
+        return;
+      }
+    }
     if (["arrowleft", "arrowright", "arrowup", " ", "a", "d", "w"].includes(key)) event.preventDefault();
     if (key === "h") {
       if (pressed && !keys.horn) playTrainHorn();
@@ -1517,6 +1645,7 @@
   });
   brakeControl.addEventListener("input", updateDriveDisplay);
   pauseButton.addEventListener("click", togglePause);
+  document.getElementById("guide-game").addEventListener("click", () => openInstructionGuide(true));
   restartButton.addEventListener("click", () => startLevel(levelIndex));
   levelButtons.forEach(button => button.addEventListener("click", () => {
     startLevel(Number(button.dataset.level));
@@ -1539,16 +1668,6 @@
   document.getElementById("back-menu").addEventListener("click", returnToMainMenu);
 
   const menuPanels = {
-    instructions: {
-      title: "How to play",
-      content: `<ul class="instruction-list">
-        <li><span>↔</span><div><strong>Move along the platform</strong><br>Use ← / → or A / D.</div></li>
-        <li><span>↑</span><div><strong>Hop between platforms</strong><br>Press Space, ↑, or W to jump.</div></li>
-        <li><span>✦</span><div><strong>Collect every golden ticket</strong><br>Then head to the train to finish the station.</div></li>
-        <li><span>↗</span><div><strong>Drive the arriving train</strong><br>Hold I or use the throttle; hold K or use the brake. The train stops at its assigned platform.</div></li>
-        <li><span>01</span><div><strong>Unlock the railway campaign</strong><br>Complete each station objective to unlock the next level. Your progress and best scores are saved on this device.</div></li>
-      </ul>`
-    },
     settings: {
       title: "A few preferences",
       content: `<div class="settings-list">
@@ -1570,6 +1689,10 @@
 
   document.querySelectorAll("[data-panel]").forEach(button => {
     button.addEventListener("click", () => {
+      if (button.dataset.panel === "instructions") {
+        openInstructionGuide(false);
+        return;
+      }
       const panel = menuPanels[button.dataset.panel];
       dialogTitle.textContent = panel.title;
       dialogBody.innerHTML = panel.content;
@@ -1595,6 +1718,10 @@
   });
 
   document.getElementById("dialog-close").addEventListener("click", () => menuDialog.close());
+  menuDialog.addEventListener("close", () => {
+    if (resumeAfterGuide && state === "paused") resumeGame();
+    resumeAfterGuide = false;
+  });
   menuDialog.addEventListener("click", event => {
     if (event.target === menuDialog) menuDialog.close();
   });
@@ -2397,6 +2524,14 @@
         ctx.fillRect(signalX, top + 23, 2, 6);
         ctx.fillStyle = trackId === "T2" ? "#e7bf78" : "#9c8e79";
         ctx.fillRect(signalX - 3, track.y - 2, 16, 2);
+        if (junction.id === level.railway.junctions[selectedSignalIndex]?.id) {
+          ctx.save();
+          ctx.strokeStyle = "#fff4c4";
+          ctx.lineWidth = 2;
+          ctx.setLineDash([3, 2]);
+          ctx.strokeRect(signalX - 9, top - 4, 27, 44);
+          ctx.restore();
+        }
       }
     }
   }
