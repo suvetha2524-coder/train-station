@@ -14,6 +14,8 @@
   const driveSpeed = document.getElementById("drive-speed");
   const driveStatus = document.getElementById("drive-status");
   const driveDistance = document.getElementById("drive-distance");
+  const safetyIncidents = document.getElementById("safety-incidents");
+  const safetyPenalty = document.getElementById("safety-penalty");
   const serviceBoard = document.getElementById("service-board");
   const scheduleClock = document.getElementById("schedule-clock");
   const mainMenu = document.getElementById("main-menu");
@@ -33,6 +35,8 @@
   const TRAIN_ACCELERATION = 185;
   const TRAIN_SERVICE_BRAKE = 460;
   const TRAIN_ROLLING_RESISTANCE = 48;
+  const TRAIN_COLLISION_CLEARANCE = 28;
+  const SAFETY_PENALTY_MINUTES = 1;
   const CLOCK_START_MINUTES = 8 * 60 + 40;
   const GAME_MINUTE_MS = 5000;
   const levels = [
@@ -103,6 +107,10 @@
   let trainWaitingReason = "";
   let trainBrakeVisual = 0;
   let trainStoppedAt = 0;
+  let safetyIncidentCount = 0;
+  let safetyPenaltyMinutes = 0;
+  let activeSafetyHold = "";
+  let safetyHoldPosition = 0;
   let cameraX = 0;
   let state = "playing";
   let jumpQueued = false;
@@ -123,6 +131,13 @@
     scheduleStartedAt = elapsed;
     signalOverrides = {};
     signalHitAreas = [];
+    safetyIncidentCount = 0;
+    safetyPenaltyMinutes = 0;
+    activeSafetyHold = "";
+    safetyHoldPosition = 0;
+    const dispatchNote = document.getElementById("dispatch-note");
+    dispatchNote.classList.remove("is-warning");
+    dispatchNote.textContent = "Click a signal on the canvas to toggle it. Red stops trains; green clears movement only when its route is unoccupied. Assign the arriving service to an available platform.";
     currentPlatformId = level.railway.defaultPlatform;
     const assignedPlatform = level.railway.platforms.find(platform => platform.id === currentPlatformId);
     trainStopX = assignedPlatform.stopX;
@@ -144,6 +159,7 @@
       button.setAttribute("aria-pressed", String(i === index));
     });
     updateCounter();
+    updateSafetyReadout();
     renderScheduleBoard();
     updateScheduleTimes();
   }
@@ -196,7 +212,7 @@
         <td><span class="service-id departing">${traffic.id}</span><span class="schedule-status">DEPARTING SERVICE</span></td>
         <td><span class="service-destination">${traffic.destination}</span></td>
         <td><span class="schedule-time">${formatClock(CLOCK_START_MINUTES)}</span><span class="schedule-status">AT STATION</span></td>
-        <td><span class="schedule-time">${formatClock(CLOCK_START_MINUTES + Math.ceil((trafficStartedAt - scheduleStartedAt + traffic.departAfter) / GAME_MINUTE_MS))}</span><span class="schedule-status" id="traffic-status">READY TO DEPART</span></td>
+        <td><span class="schedule-time" id="traffic-departure">${formatClock(CLOCK_START_MINUTES + safetyPenaltyMinutes + Math.ceil((trafficStartedAt - scheduleStartedAt + traffic.departAfter) / GAME_MINUTE_MS))}</span><span class="schedule-status" id="traffic-status">READY TO DEPART</span></td>
         <td><span class="schedule-time">${trafficPlatform ? `${trafficPlatform.id} · ${traffic.route[0]}` : traffic.route[0]}</span></td>
       </tr>`;
     document.getElementById("assign-platform").addEventListener("click", assignSelectedPlatform);
@@ -204,7 +220,7 @@
 
   function updateScheduleTimes() {
     if (!level) return;
-    const minute = Math.floor(Math.max(0, elapsed - scheduleStartedAt) / GAME_MINUTE_MS);
+    const minute = Math.floor(Math.max(0, elapsed - scheduleStartedAt) / GAME_MINUTE_MS) + safetyPenaltyMinutes;
     lastScheduleMinute = minute;
     scheduleClock.textContent = formatClock(CLOCK_START_MINUTES + minute);
 
@@ -232,6 +248,9 @@
     const traffic = getTrafficMotion();
     const trafficStatus = document.getElementById("traffic-status");
     trafficStatus.textContent = traffic.parked ? "READY TO DEPART" : traffic.active ? "DEPARTING" : "DEPARTED";
+    document.getElementById("traffic-departure").textContent = formatClock(
+      CLOCK_START_MINUTES + safetyPenaltyMinutes + Math.ceil((trafficStartedAt - scheduleStartedAt + level.railway.traffic.departAfter) / GAME_MINUTE_MS)
+    );
 
     const platformState = document.getElementById("platform-state");
     const assigned = level.railway.platforms.find(platform => platform.id === currentPlatformId);
@@ -318,8 +337,17 @@
     const throttle = Math.max(keys.accelerate ? 1 : 0, Number(throttleControl.value) / 100);
     const manualBrake = Math.max(keys.trainBrake ? 1 : 0, Number(brakeControl.value) / 100);
     const distance = getDistanceToStop();
+    const stopLeft = level.train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
     if (distance <= .5) {
-      trainPosition = level.train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
+      const hazard = getMovementHazard(stopLeft, 0);
+      if (hazard) {
+        trainVelocity = 0;
+        trainWaitingReason = hazard.reason;
+        trainBrakeVisual = 1;
+        registerSafetyViolation(hazard.reason);
+        return;
+      }
+      trainPosition = stopLeft;
       trainVelocity = 0;
       trainArrived = true;
       trainStoppedAt = elapsed;
@@ -335,31 +363,31 @@
       : throttle > 0 ? TRAIN_ACCELERATION * throttle : -TRAIN_ROLLING_RESISTANCE;
     const nextVelocity = Math.max(0, Math.min(level.train.speed, trainVelocity + acceleration * seconds));
     const travel = (trainVelocity + nextVelocity) * .5 * seconds;
-
-    if (distance <= 12 && nextVelocity < 35 && brake > 0) {
-      trainPosition = level.train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
+    const shouldSnapToPlatform = distance <= 12 && nextVelocity < 35 && brake > 0;
+    const nextX = shouldSnapToPlatform
+      ? stopLeft
+      : trainPosition + level.train.direction * Math.min(travel, distance);
+    const movedDistance = Math.abs(nextX - trainPosition);
+    const lookAheadMs = seconds * 1000;
+    const hazard = movedDistance > 0 ? getMovementHazard(nextX, lookAheadMs) : null;
+    const signalBlocked = movedDistance > 0 && isSignalBlockingMotion(nextX);
+    if (hazard || signalBlocked) {
+      const reason = signalBlocked ? "RED SIGNAL" : hazard.reason;
       trainVelocity = 0;
-      trainArrived = true;
-      trainStoppedAt = elapsed;
+      trainWaitingReason = reason;
       trainBrakeVisual = 1;
-      return;
-    }
-
-    const nextX = trainPosition + level.train.direction * Math.min(travel, distance);
-    const blockBlocked = travel > 0 && isRouteBlocked(nextX);
-    const signalBlocked = travel > 0 && isSignalBlockingMotion(nextX);
-    if (blockBlocked || signalBlocked) {
-      trainVelocity = 0;
-      trainWaitingReason = signalBlocked ? "RED SIGNAL" : "OCCUPIED BLOCK";
-      trainBrakeVisual = 1;
+      registerSafetyViolation(reason);
       return;
     }
 
     trainPosition = nextX;
     trainVelocity = nextVelocity;
     trainBrakeVisual = brake;
-    if (travel >= distance) {
-      trainPosition = level.train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
+    if (activeSafetyHold && (trainPosition - safetyHoldPosition) * level.train.direction >= TRAIN_WIDTH + TRAIN_COLLISION_CLEARANCE) {
+      activeSafetyHold = "";
+    }
+    if (shouldSnapToPlatform || travel >= distance) {
+      trainPosition = stopLeft;
       trainVelocity = 0;
       trainArrived = true;
       trainStoppedAt = elapsed;
@@ -369,10 +397,36 @@
     }
   }
 
+  function getMovementHazard(x, lookAheadMs) {
+    const collisionTrainId = getCollisionRisk(x, lookAheadMs);
+    if (collisionTrainId) return { reason: `COLLISION RISK · ${collisionTrainId}` };
+    const blockConflict = getRouteBlockConflict(x, lookAheadMs);
+    if (blockConflict) return { reason: `OCCUPIED TRACK · ${blockConflict.block} (${blockConflict.trainId})` };
+    return null;
+  }
+
+  function registerSafetyViolation(reason) {
+    if (activeSafetyHold) return;
+    activeSafetyHold = reason;
+    safetyHoldPosition = trainPosition;
+    safetyIncidentCount++;
+    safetyPenaltyMinutes += SAFETY_PENALTY_MINUTES;
+    updateSafetyReadout();
+    document.getElementById("dispatch-note").textContent =
+      `SAFETY HOLD: ${reason}. Movement prevented; +${SAFETY_PENALTY_MINUTES} station minute penalty (${safetyPenaltyMinutes} total).`;
+    document.getElementById("dispatch-note").classList.add("is-warning");
+    updateScheduleTimes();
+  }
+
+  function updateSafetyReadout() {
+    safetyIncidents.textContent = String(safetyIncidentCount);
+    safetyPenalty.textContent = String(safetyPenaltyMinutes);
+  }
+
   function updateDriveDisplay() {
     const motion = getTrainMotion();
     const status = motion.waiting
-      ? "HELD AT SIGNAL"
+      ? motion.waiting.startsWith("COLLISION RISK") ? "COLLISION AVOIDED" : motion.waiting === "RED SIGNAL" ? "HELD AT SIGNAL" : "HELD · OCCUPIED TRACK"
       : trainArrived
         ? "AT PLATFORM"
         : trainVelocity > 1
@@ -413,9 +467,9 @@
     return [];
   }
 
-  function getTrafficMotion() {
+  function getTrafficMotion(lookAheadMs = 0) {
     const traffic = level.railway.traffic;
-    const movingMs = Math.max(0, elapsed - trafficStartedAt - traffic.departAfter);
+    const movingMs = Math.max(0, elapsed + lookAheadMs - trafficStartedAt - traffic.departAfter);
     const x = traffic.x + traffic.direction * traffic.speed * movingMs / 1000;
     return {
       ...traffic,
@@ -451,8 +505,8 @@
     return blocks;
   }
 
-  function getOccupiedRailBlocks() {
-    const traffic = getTrafficMotion();
+  function getOccupiedRailBlocks(lookAheadMs = 0) {
+    const traffic = getTrafficMotion(lookAheadMs);
     const occupied = new Map();
     if (traffic.active) {
       const segments = getRouteSegments(traffic.x, traffic.width, traffic.route, traffic.direction, traffic.junctions);
@@ -463,10 +517,34 @@
     return occupied;
   }
 
-  function isRouteBlocked(x) {
-    const occupied = getOccupiedRailBlocks();
+  function getRouteBlockConflict(x, lookAheadMs = 0) {
+    const occupied = getOccupiedRailBlocks(lookAheadMs);
     const candidateSegments = getRouteSegments(x, TRAIN_WIDTH, trainRoute, level.train.direction);
-    return candidateSegments.some(segment => blocksForSegment(segment).some(block => occupied.has(block)));
+    for (const segment of candidateSegments) {
+      for (const block of blocksForSegment(segment)) {
+        if (occupied.has(block)) return { block, trainId: occupied.get(block) };
+      }
+    }
+    return null;
+  }
+
+  function getCollisionRisk(x, lookAheadMs = 0) {
+    const traffic = getTrafficMotion(lookAheadMs);
+    if (!traffic.active) return null;
+    const trainSegments = getRouteSegments(x, TRAIN_WIDTH, trainRoute, level.train.direction);
+    const trafficSegments = getRouteSegments(traffic.x, traffic.width, traffic.route, traffic.direction, traffic.junctions);
+    for (const trainSegment of trainSegments) {
+      for (const trafficSegment of trafficSegments) {
+        if (trainSegment.track !== trafficSegment.track) continue;
+        const clearance = Math.max(
+          trafficSegment.start - trainSegment.end,
+          trainSegment.start - trafficSegment.end,
+          0
+        );
+        if (clearance <= TRAIN_COLLISION_CLEARANCE) return traffic.id;
+      }
+    }
+    return null;
   }
 
   function isJunctionOccupied(junction) {
@@ -720,7 +798,9 @@
       if (trainMotion.waiting) {
         message.textContent = trainMotion.waiting === "RED SIGNAL"
           ? "Red signal — waiting for a safe route."
-          : "The next track block is occupied — the train is holding safely.";
+          : trainMotion.waiting.startsWith("COLLISION RISK")
+            ? "Collision risk detected — train held safely. A schedule penalty was applied."
+            : "The next track block is occupied — the train is holding safely. A schedule penalty was applied.";
       } else if (trainMotion.progress < 1) {
         message.textContent = trainMotion.braking > .15
           ? "The train is braking — please stand behind the line."
@@ -1376,7 +1456,7 @@
     lastTime = time;
     elapsed = time;
     update(dt);
-    if (Math.floor(Math.max(0, elapsed - scheduleStartedAt) / GAME_MINUTE_MS) !== lastScheduleMinute) updateScheduleTimes();
+    if (Math.floor(Math.max(0, elapsed - scheduleStartedAt) / GAME_MINUTE_MS) + safetyPenaltyMinutes !== lastScheduleMinute) updateScheduleTimes();
     draw();
     requestAnimationFrame(frame);
   }

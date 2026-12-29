@@ -162,6 +162,7 @@ footer span { color: #efb246; }
 .platform-state { display: block; margin-top: 4px; color: #90a09f; font-size: 9px; }
 .platform-state.is-busy { color: #bf6d59; }
 .dispatch-note { margin: 0; padding: 11px 22px 14px; border-top: 1px solid #edf1f2; color: #92a0a8; font-size: 11px; }
+.dispatch-note.is-warning { background: #fff6ef; color: #a75442; }
 .train-cab { padding: 16px 22px 13px; border-top: 1px solid #e8edef; background: linear-gradient(110deg, #f8fbfa, #f5f8f8); }
 .cab-title { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .cab-title .eyebrow { margin-bottom: 4px; }
@@ -181,6 +182,8 @@ footer span { color: #efb246; }
 .cab-distance span { color: #9ba7ad; font: 8px "DM Mono", monospace; letter-spacing: .1em; }
 .cab-distance strong { margin-top: 3px; color: #455f70; font: 500 12px "DM Mono", monospace; }
 .cab-hint { margin: 12px 0 0; color: #98a5aa; font-size: 10px; }
+.cab-safety { margin: 7px 0 0; color: #87979c; font-size: 10px; }
+.cab-safety strong { color: #b86858; font-family: "DM Mono", monospace; font-weight: 600; }
 @media (max-width: 640px) {
   .dispatch-heading { padding: 15px 16px 12px; }
   .schedule-table th:first-child, .schedule-table td:first-child { padding-left: 16px; }
