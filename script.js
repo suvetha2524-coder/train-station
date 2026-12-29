@@ -1238,19 +1238,40 @@
     const night = levelIndex === 2;
     const sky = ctx.createLinearGradient(0, 0, 0, HEIGHT);
     sky.addColorStop(0, level.sky);
-    sky.addColorStop(1, night ? "#63749a" : "#e4f3e8");
+    sky.addColorStop(1, levelIndex === 0 ? "#f5e6bf" : levelIndex === 1 ? "#b9dbe0" : "#63749a");
     ctx.fillStyle = sky;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
     if (night) {
+      const auroraShift = (elapsed / 90) % (WIDTH + 280);
+      ctx.globalAlpha = .23;
+      ctx.fillStyle = "#83d1c5";
+      ctx.beginPath();
+      ctx.moveTo(-180, 190);
+      ctx.quadraticCurveTo(180 + auroraShift * .35, 40, 470, 160);
+      ctx.quadraticCurveTo(720 + auroraShift * .2, 255, 1040, 105);
+      ctx.lineTo(1040, 165);
+      ctx.quadraticCurveTo(700 + auroraShift * .2, 310, 420, 210);
+      ctx.quadraticCurveTo(120 + auroraShift * .35, 95, -180, 245);
+      ctx.closePath();
+      ctx.fill();
+      ctx.globalAlpha = 1;
       for (let i = 0; i < 38; i++) {
         const x = (i * 173 + 37) % WIDTH;
         const y = (i * 71 + 25) % 205;
-        ctx.fillStyle = i % 4 === 0 ? "#ffe8a6" : "#ffffffb8";
+        const twinkle = .55 + Math.sin(elapsed / 260 + i * 5) * .35;
+        ctx.globalAlpha = twinkle;
+        ctx.fillStyle = i % 4 === 0 ? "#ffe8a6" : "#ffffff";
         ctx.beginPath();
         ctx.arc(x, y, i % 5 === 0 ? 2 : 1, 0, Math.PI * 2);
         ctx.fill();
       }
+      ctx.globalAlpha = 1;
+      const moonGlow = ctx.createRadialGradient(790, 92, 12, 790, 92, 100);
+      moonGlow.addColorStop(0, "#fff1bd38");
+      moonGlow.addColorStop(1, "#fff1bd00");
+      ctx.fillStyle = moonGlow;
+      ctx.fillRect(680, 0, 220, 210);
       ctx.fillStyle = "#fff1bd";
       ctx.beginPath();
       ctx.arc(790, 92, 28, 0, Math.PI * 2);
@@ -1259,22 +1280,103 @@
       ctx.beginPath();
       ctx.arc(803, 82, 27, 0, Math.PI * 2);
       ctx.fill();
+      for (let i = 0; i < 3; i++) {
+        const drift = ((elapsed / 35 + i * 95) % (WIDTH + 120)) - 60;
+        ctx.fillStyle = "#dce8f04d";
+        ctx.beginPath();
+        ctx.arc(drift, 60 + i * 37, 2, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    } else if (levelIndex === 0) {
+      const offset = cameraX * .18;
+      const cloudDrift = elapsed / 90;
+      for (let i = 0; i < 4; i++) {
+        const x = ((i * 285 + cloudDrift - offset) % (WIDTH + 180)) - 90;
+        const y = 82 + (i % 2) * 44;
+        ctx.fillStyle = "#fff8e18c";
+        ctx.beginPath();
+        ctx.ellipse(x, y, 34, 10, 0, 0, Math.PI * 2);
+        ctx.ellipse(x - 15, y + 3, 19, 8, 0, 0, Math.PI * 2);
+        ctx.ellipse(x + 16, y + 3, 22, 8, 0, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      const skylineOffset = cameraX * .25;
+      for (let i = 0; i < 10; i++) {
+        const x = ((i * 132 - skylineOffset) % (WIDTH + 180)) - 80;
+        const h = 73 + (i * 37 % 80);
+        const color = i % 2 ? "#b8d5ca" : "#a9cdbf";
+        ctx.fillStyle = color;
+        ctx.fillRect(x, FLOOR - h - 20, 96, h);
+        ctx.fillStyle = "#f4e3ba";
+        for (let wx = x + 12; wx < x + 85; wx += 22) {
+          for (let wy = FLOOR - h - 8; wy < FLOOR - 34; wy += 23) {
+            ctx.globalAlpha = .48 + Math.sin(elapsed / 800 + wx) * .12;
+            ctx.fillRect(wx, wy, 8, 10);
+          }
+        }
+        ctx.globalAlpha = 1;
+      }
+    } else {
+      const water = ctx.createLinearGradient(0, 285, 0, HEIGHT);
+      water.addColorStop(0, "#6eabb7");
+      water.addColorStop(1, "#356d83");
+      ctx.fillStyle = water;
+      ctx.fillRect(0, 285, WIDTH, HEIGHT - 285);
+      ctx.fillStyle = "#9abeb3";
+      ctx.beginPath();
+      ctx.moveTo(0, 329);
+      ctx.quadraticCurveTo(170, 270, 310, 325);
+      ctx.quadraticCurveTo(475, 280, 630, 326);
+      ctx.quadraticCurveTo(810, 268, 960, 321);
+      ctx.lineTo(960, 355);
+      ctx.lineTo(0, 355);
+      ctx.closePath();
+      ctx.fill();
+      for (let i = 0; i < 8; i++) {
+        const waveX = ((i * 151 - elapsed / 28) % (WIDTH + 100) + WIDTH + 100) % (WIDTH + 100) - 50;
+        const waveY = 350 + i % 4 * 23;
+        ctx.strokeStyle = i % 2 ? "#c5e1d56e" : "#e3d5ad70";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(waveX, waveY);
+        ctx.quadraticCurveTo(waveX + 20, waveY - 5, waveX + 42, waveY);
+        ctx.quadraticCurveTo(waveX + 61, waveY + 4, waveX + 82, waveY - 1);
+        ctx.stroke();
+      }
+      const boatX = ((elapsed / 45 - cameraX * .12) % (WIDTH + 170) + WIDTH + 170) % (WIDTH + 170) - 85;
+      const boatBob = Math.sin(elapsed / 300 + boatX) * 2;
+      ctx.fillStyle = "#3e5a69";
+      ctx.beginPath();
+      ctx.moveTo(boatX, 342 + boatBob);
+      ctx.lineTo(boatX + 83, 342 + boatBob);
+      ctx.lineTo(boatX + 69, 354 + boatBob);
+      ctx.lineTo(boatX + 12, 354 + boatBob);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#f2dbac";
+      ctx.fillRect(boatX + 25, 326 + boatBob, 32, 16);
+      ctx.fillStyle = "#e5f2e9";
+      ctx.fillRect(boatX + 30, 329 + boatBob, 8, 6);
+      ctx.fillRect(boatX + 43, 329 + boatBob, 8, 6);
     }
 
-    const offset = cameraX * 0.25;
-    ctx.fillStyle = night ? "#465879" : "#a5d6c6";
-    for (let i = 0; i < 9; i++) {
-      const x = ((i * 170 - offset) % (WIDTH + 220)) - 100;
-      const h = 70 + (i % 3) * 25;
-      roundedRect(x, FLOOR - h - 15, 110, h, 5, night ? "#465879" : (i % 2 ? "#b1d6c8" : "#a2cbbd"));
-      for (let wx = x + 13; wx < x + 100; wx += 24) {
-        for (let wy = FLOOR - h + 5; wy < FLOOR - 23; wy += 23) {
-          ctx.fillStyle = night ? "#f5d992" : "#e7f2dc";
-          ctx.globalAlpha = night ? 0.8 : 0.58;
-          ctx.fillRect(wx, wy, 9, 10);
+    if (night) {
+      ctx.fillStyle = "#202d46";
+      for (let layer = 0; layer < 3; layer++) {
+        const color = ["#34445f", "#293b57", "#21334b"][layer];
+        ctx.fillStyle = color;
+        const baseY = 296 + layer * 24;
+        const shift = cameraX * (.08 + layer * .05);
+        for (let i = -1; i < 5; i++) {
+          const x = i * 270 - (shift % 270);
+          ctx.beginPath();
+          ctx.moveTo(x, baseY);
+          ctx.lineTo(x + 105, baseY - 115 - (i % 2) * 23);
+          ctx.lineTo(x + 198, baseY);
+          ctx.closePath();
+          ctx.fill();
         }
       }
-      ctx.globalAlpha = 1;
     }
 
     // Platform sign
@@ -1292,51 +1394,66 @@
 
   function drawStation() {
     const night = levelIndex === 2;
-    ctx.fillStyle = night ? "#29364f" : "#554f4b";
+    const ground = levelIndex === 0 ? "#554f4b" : levelIndex === 1 ? "#475b60" : "#29364f";
+    const platform = levelIndex === 0 ? "#d3d0c0" : levelIndex === 1 ? "#9aa59a" : "#48536a";
+    const platformEdge = levelIndex === 0 ? "#f1d7a1" : levelIndex === 1 ? "#d9b36f" : "#c5a77c";
+    ctx.fillStyle = ground;
     ctx.fillRect(0, FLOOR + 28, level.width, HEIGHT - FLOOR - 28);
-    ctx.fillStyle = night ? "#39445b" : "#716a5f";
+    ctx.fillStyle = levelIndex === 1 ? "#52686a" : night ? "#39445b" : "#716a5f";
     for (let x = 0; x < level.width; x += 40) {
       ctx.fillRect(x, FLOOR + 29, 22, HEIGHT - FLOOR - 29);
-      ctx.fillStyle = night ? "#657083" : "#8a8171";
+      ctx.fillStyle = levelIndex === 1 ? "#77877c" : night ? "#657083" : "#8a8171";
       ctx.fillRect(x + 2, FLOOR + 31, 2, HEIGHT - FLOOR - 31);
-      ctx.fillStyle = night ? "#39445b" : "#716a5f";
+      ctx.fillStyle = levelIndex === 1 ? "#52686a" : night ? "#39445b" : "#716a5f";
     }
 
-    ctx.fillStyle = night ? "#48536a" : "#d3d0c0";
+    ctx.fillStyle = platform;
     ctx.fillRect(0, FLOOR, level.width, 29);
-    ctx.fillStyle = night ? "#c5a77c" : "#f1d7a1";
+    ctx.fillStyle = platformEdge;
     ctx.fillRect(0, FLOOR, level.width, 5);
-    ctx.fillStyle = night ? "#907c65" : "#bdad8e";
+    ctx.fillStyle = levelIndex === 1 ? "#80674e" : night ? "#907c65" : "#bdad8e";
     for (let x = 0; x < level.width; x += 54) {
       ctx.fillRect(x, FLOOR + 7, 1, 21);
-      ctx.fillStyle = night ? "#647087" : "#e0dccd";
+      ctx.fillStyle = levelIndex === 1 ? "#b9b3a0" : night ? "#647087" : "#e0dccd";
       ctx.fillRect(x + 2, FLOOR + 8, 49, 18);
-      ctx.fillStyle = night ? "#907c65" : "#bdad8e";
+      ctx.fillStyle = levelIndex === 1 ? "#80674e" : night ? "#907c65" : "#bdad8e";
     }
-    ctx.fillStyle = night ? "#f0ca82" : "#f4c66d";
+    ctx.fillStyle = levelIndex === 1 ? "#f1c276" : night ? "#f0ca82" : "#f4c66d";
     ctx.fillRect(0, FLOOR + 6, level.width, 3);
     for (let x = 8; x < level.width; x += 35) {
-      ctx.fillStyle = night ? "#5d6270" : "#c2a979";
+      ctx.fillStyle = levelIndex === 1 ? "#667878" : night ? "#5d6270" : "#c2a979";
       ctx.fillRect(x, FLOOR + 10, 14, 3);
     }
 
     for (let x = 90; x < level.width - 210; x += 270) {
-      roundedRect(x, FLOOR - 20, 72, 10, 4, night ? "#655a56" : "#8d7465");
-      roundedRect(x + 5, FLOOR - 31, 62, 15, 5, night ? "#937b68" : "#d5a77e");
+      const benchBase = levelIndex === 1 ? "#526c70" : night ? "#655a56" : "#8d7465";
+      const benchSeat = levelIndex === 1 ? "#c28b61" : night ? "#937b68" : "#d5a77e";
+      roundedRect(x, FLOOR - 20, 72, 10, 4, benchBase);
+      roundedRect(x + 5, FLOOR - 31, 62, 15, 5, benchSeat);
       roundedRect(x + 11, FLOOR - 16, 5, 16, 2, "#6f6256");
       roundedRect(x + 57, FLOOR - 16, 5, 16, 2, "#6f6256");
-      ctx.fillStyle = night ? "#91a17d" : "#5ba48d";
+      ctx.fillStyle = levelIndex === 1 ? "#d5a977" : night ? "#91a17d" : "#5ba48d";
       ctx.beginPath();
-      ctx.arc(x + 34, FLOOR - 39, 8, Math.PI, 0);
+      ctx.arc(x + 34, FLOOR - 39 + Math.sin(elapsed / 220 + x) * 2, 8, Math.PI, 0);
       ctx.fill();
     }
 
     drawPlatformMarkers();
 
     for (const platform of level.platforms) {
-      roundedRect(platform.x, platform.y, platform.w, HEIGHT - platform.y, 3, levelIndex === 2 ? "#667189" : "#acb4aa");
+      const platformColor = levelIndex === 0 ? "#acb4aa" : levelIndex === 1 ? "#789096" : "#667189";
+      roundedRect(platform.x, platform.y, platform.w, HEIGHT - platform.y, 3, platformColor);
       ctx.fillStyle = level.accent;
       ctx.fillRect(platform.x, platform.y, platform.w, 7);
+      if (levelIndex === 1) {
+        ctx.fillStyle = "#e7d6b0";
+        for (let plankX = platform.x + 8; plankX < platform.x + platform.w; plankX += 22) {
+          ctx.fillRect(plankX, platform.y + 12, 2, HEIGHT - platform.y - 12);
+        }
+      } else if (night) {
+        ctx.fillStyle = "#d8dced78";
+        ctx.fillRect(platform.x + 8, platform.y + 12, platform.w - 16, 2);
+      }
     }
 
     drawTrackNetwork();
@@ -1350,8 +1467,10 @@
       const activeRoute = platform.id === currentPlatformId;
       const signX = platform.x;
       const signY = FLOOR - 112;
-      const boardColor = activeRoute ? level.accent : (night ? "#526078" : "#54716f");
-      roundedRect(signX, signY, 126, 35, 6, "#d6c39f");
+      const boardColor = activeRoute ? level.accent
+        : levelIndex === 0 ? "#54716f" : levelIndex === 1 ? "#527b83" : "#526078";
+      const signFrame = levelIndex === 1 ? "#c39768" : night ? "#9b907e" : "#d6c39f";
+      roundedRect(signX, signY, 126, 35, 6, signFrame);
       roundedRect(signX + 3, signY + 3, 120, 29, 4, boardColor);
       ctx.fillStyle = "#fff4d8";
       ctx.font = "600 7px 'DM Mono', monospace";
@@ -1360,13 +1479,19 @@
       ctx.font = "500 7px 'DM Sans', sans-serif";
       ctx.fillText(platform.label, signX + 63, signY + 25);
       ctx.textAlign = "start";
-      roundedRect(signX + 6, signY + 35, 5, FLOOR - signY - 35, 2, night ? "#998d79" : "#77877b");
-      roundedRect(signX + 115, signY + 35, 5, FLOOR - signY - 35, 2, night ? "#998d79" : "#77877b");
+      const postColor = levelIndex === 1 ? "#80674e" : night ? "#998d79" : "#77877b";
+      roundedRect(signX + 6, signY + 35, 5, FLOOR - signY - 35, 2, postColor);
+      roundedRect(signX + 115, signY + 35, 5, FLOOR - signY - 35, 2, postColor);
     }
   }
 
   function drawTrackNetwork() {
     const night = levelIndex === 2;
+    const tieColor = levelIndex === 1 ? "#80674e" : night ? "#b6a98d" : "#8d8170";
+    const tieHighlight = levelIndex === 1 ? "#c39a6a" : night ? "#ded4ba" : "#b8ab94";
+    const railColors = levelIndex === 1
+      ? ["#d9e3da", "#789098", "#485d65"]
+      : night ? ["#e1dfd3", "#89929a", "#485363"] : ["#ebe4d3", "#858783", "#565f60"];
     const occupied = getOccupiedRailBlocks();
     const blockLength = level.railway.blockLength;
 
@@ -1388,23 +1513,23 @@
       }
 
       for (let x = -20; x < level.width + 20; x += 48) {
-        ctx.fillStyle = night ? "#b6a98d" : "#8d8170";
+        ctx.fillStyle = tieColor;
         ctx.fillRect(x, track.y - 9, 10, 19);
-        ctx.fillStyle = night ? "#ded4ba" : "#b8ab94";
+        ctx.fillStyle = tieHighlight;
         ctx.fillRect(x + 1, track.y - 8, 2, 16);
       }
       for (const railY of [track.y - 5, track.y + 3]) {
         const rail = ctx.createLinearGradient(0, railY, 0, railY + 5);
-        rail.addColorStop(0, night ? "#e1dfd3" : "#ebe4d3");
-        rail.addColorStop(.45, night ? "#89929a" : "#858783");
-        rail.addColorStop(1, night ? "#485363" : "#565f60");
+        rail.addColorStop(0, railColors[0]);
+        rail.addColorStop(.45, railColors[1]);
+        rail.addColorStop(1, railColors[2]);
         ctx.fillStyle = rail;
         ctx.fillRect(0, railY, level.width, 5);
         ctx.fillStyle = "#ffffff70";
         ctx.fillRect(0, railY, level.width, 1);
       }
 
-      roundedRect(16, track.y - 8, 34, 16, 4, "#24394a");
+      roundedRect(16, track.y - 8, 34, 16, 4, levelIndex === 1 ? "#315360" : "#24394a");
       ctx.fillStyle = "#f4e8d0";
       ctx.font = "600 8px 'DM Mono', monospace";
       ctx.textAlign = "center";
@@ -1416,7 +1541,7 @@
       const from = level.railway.tracks.find(track => track.id === junction.from);
       const to = level.railway.tracks.find(track => track.id === junction.to);
       for (const offset of [-5, 3]) {
-        ctx.strokeStyle = night ? "#d5cfbd" : "#ddd5c5";
+        ctx.strokeStyle = levelIndex === 1 ? "#aebbb0" : night ? "#d5cfbd" : "#ddd5c5";
         ctx.lineWidth = 3;
         ctx.beginPath();
         ctx.moveTo(junction.x - 105, from.y + offset);
@@ -1446,18 +1571,70 @@
   }
 
   function drawTrees() {
-    const night = levelIndex === 2;
-    for (let x = 145; x < level.width; x += 360) {
-      const height = 47 + ((x / 360) % 3) * 8;
-      ctx.fillStyle = night ? "#574f61" : "#725d4b";
-      ctx.fillRect(x + 15, FLOOR - height + 12, 8, height);
-      ctx.fillStyle = night ? "#43566a" : "#5a8b70";
-      for (const [ox, oy, radius] of [[0, 0, 20], [18, -10, 22], [34, 1, 18], [15, 12, 20]]) {
+    if (levelIndex === 1) {
+      for (let x = 110; x < level.width; x += 390) {
+        const sway = Math.sin(elapsed / 520 + x) * 3;
+        ctx.strokeStyle = "#80674e";
+        ctx.lineWidth = 7;
         ctx.beginPath();
-        ctx.arc(x + ox + 15, FLOOR - height + oy, radius, 0, Math.PI * 2);
+        ctx.moveTo(x + 20, FLOOR);
+        ctx.quadraticCurveTo(x + 5, FLOOR - 37, x + 24, FLOOR - 76);
+        ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.strokeStyle = "#557e72";
+        for (let leaf = 0; leaf < 5; leaf++) {
+          const angle = -2.7 + leaf * .55;
+          ctx.beginPath();
+          ctx.moveTo(x + 24, FLOOR - 76);
+          ctx.lineTo(x + 24 + Math.cos(angle) * 43 + sway, FLOOR - 76 + Math.sin(angle) * 32);
+          ctx.stroke();
+        }
+        ctx.fillStyle = "#6b9b80";
+        ctx.beginPath();
+        ctx.arc(x + 25 + sway, FLOOR - 78, 7, 0, Math.PI * 2);
         ctx.fill();
       }
-      ctx.fillStyle = night ? "#8d9b8a" : "#a8c68b";
+      return;
+    }
+
+    for (let x = 145; x < level.width; x += levelIndex === 2 ? 300 : 360) {
+      const height = 47 + ((x / 360) % 3) * 8;
+      if (levelIndex === 2) {
+        ctx.fillStyle = "#564e50";
+        ctx.fillRect(x + 15, FLOOR - height + 12, 8, height);
+        ctx.fillStyle = "#203d45";
+        for (let layer = 0; layer < 3; layer++) {
+          const peakY = FLOOR - height - 31 + layer * 19;
+          const halfWidth = 30 - layer * 3;
+          ctx.beginPath();
+          ctx.moveTo(x + 19 - halfWidth, peakY + 27);
+          ctx.lineTo(x + 19, peakY);
+          ctx.lineTo(x + 19 + halfWidth, peakY + 27);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#d9e5e0";
+          ctx.beginPath();
+          ctx.moveTo(x + 19, peakY);
+          ctx.lineTo(x + 19 - 8, peakY + 12);
+          ctx.lineTo(x + 19, peakY + 9);
+          ctx.lineTo(x + 19 + 8, peakY + 12);
+          ctx.closePath();
+          ctx.fill();
+          ctx.fillStyle = "#203d45";
+        }
+        continue;
+      }
+
+      const wind = Math.sin(elapsed / 700 + x) * 2;
+      ctx.fillStyle = "#725d4b";
+      ctx.fillRect(x + 15, FLOOR - height + 12, 8, height);
+      ctx.fillStyle = "#5a8b70";
+      for (const [ox, oy, radius] of [[0, 0, 20], [18, -10, 22], [34, 1, 18], [15, 12, 20]]) {
+        ctx.beginPath();
+        ctx.arc(x + ox + 15 + wind, FLOOR - height + oy, radius, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#a8c68b";
       ctx.globalAlpha = .5;
       ctx.beginPath();
       ctx.arc(x + 9, FLOOR - height - 1, 5, 0, Math.PI * 2);
@@ -1467,70 +1644,171 @@
   }
 
   function drawStationBuildings() {
-    const night = levelIndex === 2;
-    for (let x = 300; x < level.width; x += 780) {
-      const wall = night ? "#47536b" : "#c6b99f";
-      roundedRect(x, 245, 300, 210, 8, wall);
-      ctx.fillStyle = night ? "#69758a" : "#e1d3b6";
-      ctx.fillRect(x + 9, 254, 282, 5);
-      ctx.fillStyle = night ? "#354259" : "#9c8b73";
+    if (levelIndex === 0) {
+      for (let x = 260; x < level.width; x += 760) {
+        roundedRect(x, 247, 308, 208, 8, "#d7c6a5");
+        ctx.fillStyle = "#8c6b57";
+        ctx.fillRect(x + 8, 247, 292, 12);
+        ctx.fillStyle = "#b58967";
+        ctx.beginPath();
+        ctx.moveTo(x - 15, 249);
+        ctx.lineTo(x + 34, 211);
+        ctx.lineTo(x + 272, 211);
+        ctx.lineTo(x + 322, 249);
+        ctx.closePath();
+        ctx.fill();
+        for (let i = 0; i < 5; i++) {
+          const wx = x + 23 + i * 55;
+          roundedRect(wx, 278, 39, 61, 14, "#6e7774");
+          roundedRect(wx + 4, 282, 31, 52, 11, "#b8d7cb");
+          ctx.fillStyle = "#fff0c8";
+          ctx.fillRect(wx + 7, 286, 6, 43);
+          ctx.fillStyle = "#d7c6a5";
+          ctx.fillRect(wx - 1, 341, 41, 5);
+        }
+        roundedRect(x + 120, 350, 69, 105, 7, "#765747");
+        roundedRect(x + 126, 356, 57, 99, 5, "#a8c8bd");
+        ctx.fillStyle = "#e7bb72";
+        ctx.fillRect(x + 151, 357, 3, 98);
+        roundedRect(x + 133, 216, 43, 42, 21, "#f5e8ca");
+        ctx.strokeStyle = "#7b6959";
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(x + 154, 237, 16, 0, Math.PI * 2);
+        ctx.moveTo(x + 154, 237);
+        ctx.lineTo(x + 154, 226);
+        ctx.moveTo(x + 154, 237);
+        ctx.lineTo(x + 162, 241);
+        ctx.stroke();
+        ctx.fillStyle = "#315567";
+        ctx.font = "600 8px 'DM Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("CENTRAL DEPOT", x + 154, 269);
+        ctx.textAlign = "start";
+      }
+      return;
+    }
+
+    if (levelIndex === 1) {
+      for (let x = 245; x < level.width; x += 850) {
+        ctx.fillStyle = "#9c8b70";
+        ctx.fillRect(x, 276, 335, 179);
+        ctx.fillStyle = "#806e5b";
+        ctx.beginPath();
+        ctx.moveTo(x - 18, 278);
+        ctx.lineTo(x + 42, 235);
+        ctx.lineTo(x + 287, 235);
+        ctx.lineTo(x + 351, 278);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = "#bb9b70";
+        ctx.fillRect(x + 12, 290, 311, 7);
+        for (let door = 0; door < 3; door++) {
+          const dx = x + 33 + door * 96;
+          roundedRect(dx, 330, 69, 125, 5, "#544f4a");
+          roundedRect(dx + 5, 335, 59, 115, 3, "#647d7b");
+          ctx.fillStyle = "#e9d293";
+          ctx.fillRect(dx + 12, 344, 10, 31);
+          ctx.fillRect(dx + 38, 344, 10, 31);
+          ctx.fillStyle = "#bb9b70";
+          ctx.fillRect(dx + 28, 381, 12, 74);
+        }
+        roundedRect(x + 118, 244, 98, 27, 5, "#426c79");
+        ctx.fillStyle = "#edf2d6";
+        ctx.font = "600 9px 'DM Mono', monospace";
+        ctx.textAlign = "center";
+        ctx.fillText("HARBOR FREIGHT", x + 167, 262);
+        ctx.textAlign = "start";
+
+        const craneX = x + 350;
+        ctx.strokeStyle = "#465967";
+        ctx.lineWidth = 7;
+        ctx.beginPath();
+        ctx.moveTo(craneX, 365);
+        ctx.lineTo(craneX, 223);
+        ctx.lineTo(craneX + 104, 223);
+        ctx.lineTo(craneX + 104, 327);
+        ctx.stroke();
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(craneX + 13, 239);
+        ctx.lineTo(craneX + 92, 239);
+        ctx.moveTo(craneX + 92, 327);
+        ctx.lineTo(craneX + 105, 327);
+        ctx.stroke();
+        roundedRect(craneX + 86, 319, 31, 17, 3, "#d68d61");
+        roundedRect(x + 284, 399, 58, 46, 4, "#b45f4d");
+        roundedRect(x + 347, 411, 48, 34, 4, "#5d8290");
+      }
+      return;
+    }
+
+    for (let x = 330; x < level.width; x += 930) {
+      ctx.fillStyle = "#53617a";
+      ctx.fillRect(x, 280, 350, 175);
+      ctx.fillStyle = "#374861";
       ctx.beginPath();
-      ctx.moveTo(x - 15, 250);
-      ctx.lineTo(x + 35, 211);
-      ctx.lineTo(x + 268, 211);
-      ctx.lineTo(x + 315, 250);
+      ctx.moveTo(x - 28, 285);
+      ctx.lineTo(x + 48, 215);
+      ctx.lineTo(x + 294, 215);
+      ctx.lineTo(x + 378, 285);
       ctx.closePath();
       ctx.fill();
-
-      for (let i = 0; i < 5; i++) {
-        const wx = x + 24 + i * 53;
-        roundedRect(wx, 277, 36, 61, 17, night ? "#f0cf91" : "#738f8a");
-        roundedRect(wx + 4, 281, 28, 53, 14, night ? "#8b9a9b" : "#b7d5c7");
-        ctx.fillStyle = "#fff4d080";
-        ctx.fillRect(wx + 7, 285, 6, 43);
-      }
-
-      roundedRect(x + 116, 351, 68, 104, 7, night ? "#323f57" : "#88745d");
-      roundedRect(x + 122, 357, 56, 98, 5, night ? "#8b9a9b" : "#9dbab0");
-      ctx.fillStyle = night ? "#f1d29a" : "#e9c987";
-      ctx.fillRect(x + 147, 358, 3, 96);
-
-      ctx.fillStyle = night ? "#eee0bf" : "#f4e8d0";
+      ctx.fillStyle = "#d2d7ca";
       ctx.beginPath();
-      ctx.arc(x + 150, 236, 18, 0, Math.PI * 2);
+      ctx.moveTo(x + 20, 258);
+      ctx.lineTo(x + 75, 218);
+      ctx.lineTo(x + 88, 231);
+      ctx.lineTo(x + 49, 268);
+      ctx.closePath();
       ctx.fill();
-      ctx.strokeStyle = night ? "#8c735e" : "#8f8067";
-      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(x + 150, 236, 14, 0, Math.PI * 2);
-      ctx.moveTo(x + 150, 236);
-      ctx.lineTo(x + 150, 226);
-      ctx.moveTo(x + 150, 236);
-      ctx.lineTo(x + 158, 240);
-      ctx.stroke();
-      ctx.fillStyle = night ? "#f3d9a1" : "#556b6b";
+      ctx.moveTo(x + 257, 230);
+      ctx.lineTo(x + 291, 216);
+      ctx.lineTo(x + 354, 270);
+      ctx.lineTo(x + 339, 278);
+      ctx.closePath();
+      ctx.fill();
+      roundedRect(x + 23, 307, 74, 62, 16, "#273b56");
+      roundedRect(x + 29, 313, 62, 52, 13, "#edcf92");
+      roundedRect(x + 138, 328, 75, 127, 6, "#2c3b52");
+      roundedRect(x + 145, 335, 61, 120, 4, "#677c87");
+      ctx.fillStyle = "#f4dca8";
+      ctx.fillRect(x + 169, 338, 3, 115);
+      roundedRect(x + 112, 239, 124, 29, 6, "#293c59");
+      ctx.fillStyle = "#f4e6c6";
       ctx.font = "600 8px 'DM Mono', monospace";
       ctx.textAlign = "center";
-      ctx.fillText(levelIndex === 0 ? "CENTRAL" : levelIndex === 1 ? "BAY ST." : "NIGHT LINE", x + 150, 268);
+      ctx.fillText("NIGHT LINE LODGE", x + 174, 258);
       ctx.textAlign = "start";
+      const beaconPulse = .6 + Math.sin(elapsed / 180 + x) * .3;
+      ctx.globalAlpha = beaconPulse;
+      ctx.fillStyle = "#f5d992";
+      ctx.beginPath();
+      ctx.arc(x + 174, 228, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.globalAlpha = 1;
     }
   }
 
   function drawPlatformLights() {
     const night = levelIndex === 2;
-    for (let x = 375; x < level.width; x += 430) {
+    const spacing = levelIndex === 1 ? 390 : night ? 430 : 400;
+    const glowColor = levelIndex === 1 ? "154, 228, 213" : "255, 223, 157";
+    const glowOpacity = night ? .24 : levelIndex === 1 ? .13 : .09;
+    for (let x = 345; x < level.width; x += spacing) {
       const flicker = .86 + Math.sin(elapsed / 470 + x) * .08;
-      if (night) {
-        const glow = ctx.createRadialGradient(x + 23, 279, 2, x + 23, 279, 78);
-        glow.addColorStop(0, `rgba(255, 223, 157, ${.2 * flicker})`);
-        glow.addColorStop(1, "rgba(255, 223, 157, 0)");
-        ctx.fillStyle = glow;
-        ctx.fillRect(x - 55, 205, 160, 155);
-      }
-      roundedRect(x, 270, 5, FLOOR - 270, 2, night ? "#b1a181" : "#667a7c");
-      roundedRect(x - 8, 267, 23, 5, 2, night ? "#b1a181" : "#667a7c");
-      roundedRect(x - 12, 263, 31, 8, 4, night ? "#3d4c61" : "#516c70");
-      ctx.fillStyle = night ? `rgba(255, 225, 172, ${flicker})` : "#fff3c9";
+      const glow = ctx.createRadialGradient(x + 3, 270, 2, x + 3, 270, night ? 92 : 64);
+      glow.addColorStop(0, `rgba(${glowColor}, ${glowOpacity * flicker})`);
+      glow.addColorStop(1, `rgba(${glowColor}, 0)`);
+      ctx.fillStyle = glow;
+      ctx.fillRect(x - 72, 205, 150, 155);
+      roundedRect(x, 270, 5, FLOOR - 270, 2, levelIndex === 1 ? "#6d8b8d" : night ? "#b1a181" : "#667a7c");
+      roundedRect(x - 8, 267, 23, 5, 2, levelIndex === 1 ? "#6d8b8d" : night ? "#b1a181" : "#667a7c");
+      roundedRect(x - 12, 263, 31, 8, 4, levelIndex === 1 ? "#315360" : night ? "#3d4c61" : "#516c70");
+      ctx.fillStyle = levelIndex === 1
+        ? `rgba(174, 245, 224, ${flicker})`
+        : night ? `rgba(255, 225, 172, ${flicker})` : `rgba(255, 243, 201, ${flicker})`;
       ctx.beginPath();
       ctx.ellipse(x + 3, 270, 8, 3, 0, 0, Math.PI * 2);
       ctx.fill();

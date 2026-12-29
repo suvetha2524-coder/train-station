@@ -10,6 +10,8 @@ The second station raises the challenge with four platforms, four tracks, three 
 
 The third station, Moonlight Terminal, is an advanced express-dispatch level with four connected tracks, three junctions, two fast express departures, and only three successful signal/switch operations. Each arrival platform has its own deadline, so the longer routes require planning around the express services occupying the junctions. The board shows each due time; missed deadlines cost points and late services earn half their normal completion reward.
 
+Each station now has its own scenery and railway identity: the City Platform has a warm urban skyline and drifting clouds; Harbor-side Halt has a working dock, water, a moving boat, palms, and timber platforms; Moonlight Terminal has a mountain backdrop, snowy pines, a timber lodge, aurora, and star effects. The track counts, junction geometry, platform finishes, and lamp colors also vary by station, with animated clouds, waves, boat bobbing, aurora, twinkling stars, and flickering lights.
+
 The campaign unlocks one level at a time. Level 1 requires collecting all tickets, safely receiving its train, and waiting for the City departure to clear; Level 2 requires both harbor departures to clear; Level 3 adds the express deadlines. Completion bonuses grow by level, with an additional perfect-clear bonus for finishing without penalties or missed deadlines. Unlocks, completion status, and best per-level scores are saved in the browser.
 
 Each station also has a distinct train livery and service ID. Drive the arriving train with acceleration and braking, follow its assigned route, and stop at the platform. Automatic braking assistance helps prevent overshooting; red signals and occupied blocks always hold the train.
