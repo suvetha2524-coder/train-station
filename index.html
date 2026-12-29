@@ -124,6 +124,25 @@
         </div>
       </section>
 
+      <section class="dispatch-card" aria-labelledby="dispatch-title">
+        <div class="dispatch-heading">
+          <div>
+            <p class="eyebrow">LIVE STATION BOARD</p>
+            <h2 id="dispatch-title">Arrivals &amp; departures</h2>
+          </div>
+          <div class="station-clock"><span class="clock-dot"></span><span id="schedule-clock">08:40</span><small>STATION TIME</small></div>
+        </div>
+        <div class="schedule-scroll">
+          <table class="schedule-table">
+            <thead>
+              <tr><th>TRAIN</th><th>DESTINATION</th><th>ARRIVAL</th><th>DEPARTURE</th><th>PLATFORM ASSIGNMENT</th></tr>
+            </thead>
+            <tbody id="service-board"></tbody>
+          </table>
+        </div>
+        <p class="dispatch-note" id="dispatch-note" aria-live="polite">Assign the incoming service to an available platform. Occupied routes stay protected by red signals.</p>
+      </section>
+
       <footer>Take it easy. The train can wait. <span aria-hidden="true">✦</span></footer>
     </main>
   </body>

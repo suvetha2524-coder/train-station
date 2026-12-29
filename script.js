@@ -9,6 +9,8 @@
   const levelButtons = [...document.querySelectorAll(".level-button")];
   const restartButton = document.getElementById("restart");
   const touchButtons = [...document.querySelectorAll("[data-control]")];
+  const serviceBoard = document.getElementById("service-board");
+  const scheduleClock = document.getElementById("schedule-clock");
   const mainMenu = document.getElementById("main-menu");
   const menuDialog = document.getElementById("menu-dialog");
   const dialogTitle = document.getElementById("dialog-title");
@@ -23,22 +25,22 @@
   const JUMP_SPEED = -12.4;
   const TRAIN_WIDTH = 340;
   const TRAIN_APPROACH_DISTANCE = 470;
+  const CLOCK_START_MINUTES = 8 * 60 + 40;
+  const GAME_MINUTE_MS = 5000;
   const levels = [
     {
       name: "The City Platform",
       sky: "#b9e8e1",
       accent: "#48b49a",
       width: 1420,
-      trainX: 1190,
-      train: { id: "PE-104", direction: -1, speed: 360, maxKmh: 118, body: "#d96f58", roof: "#f0c385", stripe: "#f2c875", window: "#b9e2dd", trim: "#314e60", style: "city" },
+      train: { id: "PE-104", destination: "Pinewood Central", direction: -1, speed: 360, maxKmh: 118, body: "#d96f58", roof: "#f0c385", stripe: "#f2c875", window: "#b9e2dd", trim: "#314e60", style: "city" },
       railway: {
-        blockLength: 260,
+        blockLength: 420,
         tracks: [{ id: "T1", name: "NORTH", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }, { id: "T3", name: "FREIGHT", y: 532 }],
-        platforms: [{ id: "P1", track: "T1", x: 120, label: "NORTH LOCAL" }, { id: "P2", track: "T2", x: 630, label: "CITY EXPRESS" }, { id: "P3", track: "T3", x: 1050, label: "FREIGHT LINE" }],
-        route: ["T1", "T2"],
+        platforms: [{ id: "P1", track: "T1", x: 120, stopX: 1370, label: "NORTH LOCAL" }, { id: "P2", track: "T2", x: 630, stopX: 1190, label: "CITY EXPRESS" }, { id: "P3", track: "T3", x: 1050, stopX: 700, label: "FREIGHT LINE" }],
+        defaultPlatform: "P2",
         junctions: [{ id: "J1", from: "T1", to: "T2", x: 1430 }, { id: "J2", from: "T2", to: "T3", x: 860 }],
-        routeJunction: "J1",
-        traffic: { id: "CITY-62", route: ["T2", "T3"], routeJunction: "J2", x: 1320, width: 210, direction: -1, speed: 260, departAfter: 1800, body: "#5e9d8d" }
+        traffic: { id: "CITY-62", destination: "River Junction", route: ["T2", "T3"], x: 1320, width: 210, direction: -1, speed: 520, departAfter: 1800, body: "#5e9d8d" }
       },
       platforms: [{ x: 230, y: 380, w: 145 }, { x: 465, y: 330, w: 155 }, { x: 720, y: 385, w: 145 }, { x: 935, y: 330, w: 145 }],
       tickets: [[175, 415], [287, 342], [535, 292], [790, 347], [1000, 292], [1130, 415]]
@@ -48,16 +50,14 @@
       sky: "#b8dff0",
       accent: "#5c9fc0",
       width: 1540,
-      trainX: 1310,
-      train: { id: "BAY-208", direction: 1, speed: 300, maxKmh: 96, body: "#328ba6", roof: "#d3e6d9", stripe: "#f1c276", window: "#b8e4e6", trim: "#254f64", style: "harbor" },
+      train: { id: "BAY-208", destination: "Cedar Bay", direction: 1, speed: 300, maxKmh: 96, body: "#328ba6", roof: "#d3e6d9", stripe: "#f1c276", window: "#b8e4e6", trim: "#254f64", style: "harbor" },
       railway: {
-        blockLength: 260,
+        blockLength: 420,
         tracks: [{ id: "T1", name: "NORTH", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }, { id: "T3", name: "FREIGHT", y: 532 }],
-        platforms: [{ id: "P1", track: "T1", x: 120, label: "BAY LOCAL" }, { id: "P2", track: "T2", x: 700, label: "HARBOR LINE" }, { id: "P3", track: "T3", x: 1150, label: "DOCK FREIGHT" }],
-        route: ["T1", "T2"],
+        platforms: [{ id: "P1", track: "T1", x: 120, stopX: 1000, label: "BAY LOCAL" }, { id: "P2", track: "T2", x: 700, stopX: 1310, label: "HARBOR LINE" }, { id: "P3", track: "T3", x: 1150, stopX: 1480, label: "DOCK FREIGHT" }],
+        defaultPlatform: "P2",
         junctions: [{ id: "J1", from: "T1", to: "T2", x: 885 }, { id: "J2", from: "T2", to: "T3", x: 1190 }],
-        routeJunction: "J1",
-        traffic: { id: "BAY-17", route: ["T2", "T3"], routeJunction: "J2", x: 900, width: 210, direction: 1, speed: 235, departAfter: 1900, body: "#d58b62" }
+        traffic: { id: "BAY-17", destination: "Old Lighthouse", route: ["T2", "T3"], x: 900, width: 210, direction: 1, speed: 470, departAfter: 1900, body: "#d58b62" }
       },
       platforms: [{ x: 175, y: 365, w: 130 }, { x: 390, y: 315, w: 125 }, { x: 610, y: 365, w: 155 }, { x: 865, y: 305, w: 145 }, { x: 1090, y: 360, w: 130 }],
       tickets: [[120, 415], [230, 327], [435, 277], [680, 327], [925, 267], [1150, 322], [1250, 415]]
@@ -67,16 +67,14 @@
       sky: "#303e68",
       accent: "#d48fda",
       width: 1660,
-      trainX: 1430,
-      train: { id: "NL-303", direction: -1, speed: 410, maxKmh: 132, body: "#7564a7", roof: "#d3b8df", stripe: "#f0cf87", window: "#d7e4f0", trim: "#3d4165", style: "moonlight" },
+      train: { id: "NL-303", destination: "Silver Falls", direction: -1, speed: 410, maxKmh: 132, body: "#7564a7", roof: "#d3b8df", stripe: "#f0cf87", window: "#d7e4f0", trim: "#3d4165", style: "moonlight" },
       railway: {
-        blockLength: 260,
+        blockLength: 420,
         tracks: [{ id: "T1", name: "NORTH", y: 484 }, { id: "T2", name: "PLATFORM", y: 508 }, { id: "T3", name: "FREIGHT", y: 532 }],
-        platforms: [{ id: "P1", track: "T1", x: 120, label: "NIGHT LOCAL" }, { id: "P2", track: "T2", x: 730, label: "MOON EXPRESS" }, { id: "P3", track: "T3", x: 1250, label: "MAIL SERVICE" }],
-        route: ["T1", "T2"],
+        platforms: [{ id: "P1", track: "T1", x: 120, stopX: 1600, label: "NIGHT LOCAL" }, { id: "P2", track: "T2", x: 730, stopX: 1430, label: "MOON EXPRESS" }, { id: "P3", track: "T3", x: 1250, stopX: 1000, label: "MAIL SERVICE" }],
+        defaultPlatform: "P2",
         junctions: [{ id: "J1", from: "T1", to: "T2", x: 1610 }, { id: "J2", from: "T2", to: "T3", x: 1120 }],
-        routeJunction: "J1",
-        traffic: { id: "NIGHT-51", route: ["T2", "T3"], routeJunction: "J2", x: 1570, width: 210, direction: -1, speed: 300, departAfter: 1500, body: "#7891b4" }
+        traffic: { id: "NIGHT-51", destination: "Dawn Valley", route: ["T2", "T3"], x: 1570, width: 210, direction: -1, speed: 580, departAfter: 1500, body: "#7891b4" }
       },
       platforms: [{ x: 200, y: 370, w: 135 }, { x: 420, y: 310, w: 130 }, { x: 645, y: 355, w: 140 }, { x: 875, y: 295, w: 130 }, { x: 1095, y: 350, w: 145 }, { x: 1300, y: 315, w: 110 }],
       tickets: [[135, 415], [260, 332], [465, 272], [700, 317], [925, 257], [1150, 312], [1350, 277], [1390, 415]]
@@ -88,21 +86,34 @@
   let level;
   let player;
   let tickets;
+  let trainRoute = [];
+  let currentPlatformId = "";
+  let trainStopX = 0;
   let cameraX = 0;
   let state = "playing";
   let jumpQueued = false;
   let lastTime = 0;
   let elapsed = 0;
   let levelStartedAt = 0;
+  let trafficStartedAt = 0;
+  let scheduleStartedAt = 0;
   let trainWaitStartedAt = null;
   let trainTotalWaitMs = 0;
+  let lastScheduleMinute = -1;
 
   function startLevel(index) {
     levelIndex = index;
     level = levels[index];
     levelStartedAt = elapsed;
+    trafficStartedAt = elapsed;
+    scheduleStartedAt = elapsed;
     trainWaitStartedAt = null;
     trainTotalWaitMs = 0;
+    currentPlatformId = level.railway.defaultPlatform;
+    const assignedPlatform = level.railway.platforms.find(platform => platform.id === currentPlatformId);
+    trainStopX = assignedPlatform.stopX;
+    trainRoute = findTrackRoute(assignedPlatform.track);
+    lastScheduleMinute = -1;
     player = { x: 52, y: FLOOR - PLAYER_H, vx: 0, vy: 0, grounded: true, facing: 1 };
     tickets = level.tickets.map(([x, y]) => ({ x, y, collected: false }));
     cameraX = 0;
@@ -114,11 +125,124 @@
       button.setAttribute("aria-pressed", String(i === index));
     });
     updateCounter();
+    renderScheduleBoard();
+    updateScheduleTimes();
   }
 
   function updateCounter() {
     const collected = tickets.filter(ticket => ticket.collected).length;
     ticketCount.textContent = `${collected} / ${tickets.length}`;
+  }
+
+  function formatClock(minutes) {
+    const time = ((Math.floor(minutes) % 1440) + 1440) % 1440;
+    return `${String(Math.floor(time / 60)).padStart(2, "0")}:${String(time % 60).padStart(2, "0")}`;
+  }
+
+  function isPlatformAvailable(platform) {
+    const stopLeft = level.train.direction > 0 ? platform.stopX - TRAIN_WIDTH : platform.stopX;
+    const blocks = blocksForSegment({ track: platform.track, start: stopLeft, end: stopLeft + TRAIN_WIDTH });
+    const occupied = getOccupiedRailBlocks();
+    return blocks.every(block => !occupied.has(block));
+  }
+
+  function renderScheduleBoard() {
+    const traffic = level.railway.traffic;
+    const platforms = level.railway.platforms.map(platform => {
+      const available = isPlatformAvailable(platform);
+      const selected = platform.id === currentPlatformId;
+      const stateLabel = selected ? "ASSIGNED" : available ? "AVAILABLE" : "OCCUPIED";
+      return `<option value="${platform.id}" data-platform="${platform.id}" ${selected ? "selected" : ""} ${!available && !selected ? "disabled" : ""}>${platform.id} · ${platform.track} — ${stateLabel}</option>`;
+    }).join("");
+    const trafficPlatform = level.railway.platforms.find(platform => platform.track === traffic.route[0]);
+    serviceBoard.innerHTML = `
+      <tr class="service-row-arriving">
+        <td><span class="service-id">${level.train.id}</span><span class="schedule-status">ARRIVING SERVICE</span></td>
+        <td><span class="service-destination">${level.train.destination}</span></td>
+        <td><span class="schedule-time" id="incoming-arrival">--:--</span><span class="schedule-status" id="incoming-status">APPROACHING</span></td>
+        <td><span class="schedule-time" id="incoming-departure">--:--</span><span class="schedule-status">PLANNED</span></td>
+        <td><div class="platform-assignment"><select id="platform-select" aria-label="Assign arriving train to an available platform">${platforms}</select><button id="assign-platform" type="button">Assign</button></div><span class="platform-state" id="platform-state"></span></td>
+      </tr>
+      <tr>
+        <td><span class="service-id departing">${traffic.id}</span><span class="schedule-status">DEPARTING SERVICE</span></td>
+        <td><span class="service-destination">${traffic.destination}</span></td>
+        <td><span class="schedule-time">${formatClock(CLOCK_START_MINUTES)}</span><span class="schedule-status">AT STATION</span></td>
+        <td><span class="schedule-time">${formatClock(CLOCK_START_MINUTES + Math.ceil((trafficStartedAt - scheduleStartedAt + traffic.departAfter) / GAME_MINUTE_MS))}</span><span class="schedule-status" id="traffic-status">READY TO DEPART</span></td>
+        <td><span class="schedule-time">${trafficPlatform ? `${trafficPlatform.id} · ${traffic.route[0]}` : traffic.route[0]}</span></td>
+      </tr>`;
+    document.getElementById("assign-platform").addEventListener("click", assignSelectedPlatform);
+  }
+
+  function updateScheduleTimes() {
+    if (!level) return;
+    const minute = Math.floor(Math.max(0, elapsed - scheduleStartedAt) / GAME_MINUTE_MS);
+    lastScheduleMinute = minute;
+    scheduleClock.textContent = formatClock(CLOCK_START_MINUTES + minute);
+
+    const motion = getTrainMotion();
+    const durationMs = TRAIN_APPROACH_DISTANCE * 3 / level.train.speed * 1000;
+    let remainingMs = durationMs * (1 - motion.progress);
+    if (motion.waiting) {
+      const trafficElapsed = elapsed - trafficStartedAt;
+      remainingMs += Math.max(0, level.railway.traffic.departAfter - trafficElapsed) + 7000;
+    }
+    const etaMinutes = Math.ceil(remainingMs / GAME_MINUTE_MS);
+    const arrivalMinutes = CLOCK_START_MINUTES + minute + etaMinutes;
+    document.getElementById("incoming-arrival").textContent = formatClock(arrivalMinutes);
+    document.getElementById("incoming-departure").textContent = formatClock(arrivalMinutes + 3);
+    const status = document.getElementById("incoming-status");
+    status.textContent = motion.waiting ? "HELD · RED SIGNAL" : motion.progress >= 1 ? "AT PLATFORM" : "APPROACHING";
+    status.classList.toggle("is-holding", motion.waiting);
+
+    const traffic = getTrafficMotion();
+    const trafficStatus = document.getElementById("traffic-status");
+    trafficStatus.textContent = traffic.parked ? "READY TO DEPART" : traffic.active ? "DEPARTING" : "DEPARTED";
+
+    const platformState = document.getElementById("platform-state");
+    const assigned = level.railway.platforms.find(platform => platform.id === currentPlatformId);
+    const available = isPlatformAvailable(assigned);
+    platformState.textContent = available ? `${assigned.track} clear · route assigned` : `${assigned.track} occupied · train held at signal`;
+    platformState.classList.toggle("is-busy", !available);
+
+    const select = document.getElementById("platform-select");
+    for (const option of select.options) {
+      const platform = level.railway.platforms.find(item => item.id === option.dataset.platform);
+      const platformAvailable = isPlatformAvailable(platform);
+      option.disabled = !platformAvailable && platform.id !== currentPlatformId;
+      const optionState = platform.id === currentPlatformId ? (platformAvailable ? "ASSIGNED" : "ASSIGNED · HELD") : platformAvailable ? "AVAILABLE" : "OCCUPIED";
+      option.textContent = `${platform.id} · ${platform.track} — ${optionState}`;
+    }
+  }
+
+  function assignSelectedPlatform() {
+    const selectedId = document.getElementById("platform-select").value;
+    const platform = level.railway.platforms.find(item => item.id === selectedId);
+    const note = document.getElementById("dispatch-note");
+    if (selectedId === currentPlatformId) {
+      note.textContent = `${level.train.id} is already assigned to ${platform.id} on ${platform.track}.`;
+      return;
+    }
+    if (state === "won") {
+      note.textContent = "This service has already boarded. Choose another station to schedule a new train.";
+      return;
+    }
+    if (!isPlatformAvailable(platform)) {
+      note.textContent = `${platform.id} is occupied. Choose a clear platform; the train will not enter a reserved block.`;
+      renderScheduleBoard();
+      updateScheduleTimes();
+      return;
+    }
+    currentPlatformId = platform.id;
+    trainStopX = platform.stopX;
+    trainRoute = findTrackRoute(platform.track);
+    levelStartedAt = elapsed;
+    trainWaitStartedAt = null;
+    trainTotalWaitMs = 0;
+    state = "playing";
+    message.textContent = `${level.train.id} rerouted to ${platform.id}. Watching the route signals…`;
+    note.textContent = `${level.train.id} assigned to ${platform.id} · ${platform.track} via ${trainRoute.join(" → ")}.`;
+    renderScheduleBoard();
+    updateScheduleTimes();
   }
 
   function getTrainMotion(lookAheadMs = 0) {
@@ -128,7 +252,7 @@
     const activeTime = elapsed - levelStartedAt - trainTotalWaitMs - timePaused + lookAheadMs;
     const progress = Math.max(0, Math.min(1, activeTime / duration));
     const eased = 1 - Math.pow(1 - progress, 3);
-    const stopX = train.direction > 0 ? level.trainX - TRAIN_WIDTH : level.trainX;
+    const stopX = train.direction > 0 ? trainStopX - TRAIN_WIDTH : trainStopX;
     const startX = stopX - train.direction * TRAIN_APPROACH_DISTANCE;
     const x = startX + train.direction * TRAIN_APPROACH_DISTANCE * eased;
     const secondsAfterStop = Math.max(0, (activeTime - duration) / 1000);
@@ -144,42 +268,63 @@
     };
   }
 
-  function getRouteJunction() {
-    return level.railway.junctions.find(junction => junction.id === level.railway.routeJunction);
+  function getRouteJunctions(route) {
+    return route.slice(0, -1).map((track, index) => {
+      const nextTrack = route[index + 1];
+      return level.railway.junctions.find(junction =>
+        (junction.from === track && junction.to === nextTrack) ||
+        (junction.from === nextTrack && junction.to === track)
+      );
+    });
+  }
+
+  function findTrackRoute(targetTrack) {
+    const startTrack = "T1";
+    if (targetTrack === startTrack) return [startTrack];
+    const queue = [[startTrack]];
+    const visited = new Set([startTrack]);
+    while (queue.length) {
+      const route = queue.shift();
+      const current = route[route.length - 1];
+      for (const junction of level.railway.junctions) {
+        const next = junction.from === current ? junction.to : junction.to === current ? junction.from : null;
+        if (!next || visited.has(next)) continue;
+        const candidate = [...route, next];
+        if (next === targetTrack) return candidate;
+        visited.add(next);
+        queue.push(candidate);
+      }
+    }
+    return [];
   }
 
   function getTrafficMotion() {
     const traffic = level.railway.traffic;
-    const junction = level.railway.junctions.find(item => item.id === traffic.routeJunction);
-    const movingMs = Math.max(0, elapsed - levelStartedAt - traffic.departAfter);
+    const movingMs = Math.max(0, elapsed - trafficStartedAt - traffic.departAfter);
     const x = traffic.x + traffic.direction * traffic.speed * movingMs / 1000;
     return {
       ...traffic,
       x,
-      junctionX: junction.x,
+      junctions: getRouteJunctions(traffic.route),
       parked: movingMs === 0,
       active: x + traffic.width > 0 && x < level.width
     };
   }
 
-  function getRouteSegments(x, width, route, direction, junctionX = getRouteJunction().x) {
-    const [firstTrack, secondTrack] = route;
+  function getRouteSegments(x, width, route, direction, junctions = getRouteJunctions(route)) {
     const end = x + width;
-    if (!secondTrack) return [{ track: firstTrack, start: x, end }];
-    if (direction < 0) {
-      if (x >= junctionX) return [{ track: firstTrack, start: x, end }];
-      if (end <= junctionX) return [{ track: secondTrack, start: x, end }];
-      return [
-        { track: secondTrack, start: x, end: junctionX },
-        { track: firstTrack, start: junctionX, end }
-      ];
-    }
-    if (end <= junctionX) return [{ track: firstTrack, start: x, end }];
-    if (x >= junctionX) return [{ track: secondTrack, start: x, end }];
-    return [
-      { track: firstTrack, start: x, end: junctionX },
-      { track: secondTrack, start: junctionX, end }
-    ];
+    return route.map((track, index) => {
+      let lower;
+      let upper;
+      if (direction < 0) {
+        lower = index === route.length - 1 ? -Infinity : junctions[index].x;
+        upper = index === 0 ? Infinity : junctions[index - 1].x;
+      } else {
+        lower = index === 0 ? -Infinity : junctions[index - 1].x;
+        upper = index === route.length - 1 ? Infinity : junctions[index].x;
+      }
+      return { track, start: Math.max(x, lower), end: Math.min(end, upper) };
+    }).filter(segment => segment.end > segment.start);
   }
 
   function blocksForSegment(segment) {
@@ -195,7 +340,7 @@
     const traffic = getTrafficMotion();
     const occupied = new Map();
     if (traffic.active) {
-      const segments = getRouteSegments(traffic.x, traffic.width, traffic.route, traffic.direction, traffic.junctionX);
+      const segments = getRouteSegments(traffic.x, traffic.width, traffic.route, traffic.direction, traffic.junctions);
       for (const segment of segments) {
         for (const block of blocksForSegment(segment)) occupied.set(block, traffic.id);
       }
@@ -205,27 +350,29 @@
 
   function isRouteBlocked(x) {
     const occupied = getOccupiedRailBlocks();
-    const route = level.railway.route;
-    const candidateSegments = getRouteSegments(x, TRAIN_WIDTH, route, level.train.direction);
+    const candidateSegments = getRouteSegments(x, TRAIN_WIDTH, trainRoute, level.train.direction);
     return candidateSegments.some(segment => blocksForSegment(segment).some(block => occupied.has(block)));
   }
 
-  function getRouteTrackY(x, width, route, direction, junctionX) {
-    const [fromId, toId] = route;
+  function getRouteTrackY(x, width, route, direction, junctions = getRouteJunctions(route)) {
     const tracks = level.railway.tracks;
-    const from = tracks.find(track => track.id === fromId);
-    const to = tracks.find(track => track.id === toId);
-    if (!to) return from.y;
     const front = direction > 0 ? x + width : x;
-    const transition = direction > 0 ? (front - (junctionX - 40)) / 80 : (junctionX + 40 - front) / 80;
-    const t = Math.max(0, Math.min(1, transition));
-    const smooth = t * t * (3 - 2 * t);
-    return from.y + (to.y - from.y) * smooth;
+    let trackIndex = 0;
+    for (let i = 0; i < junctions.length; i++) {
+      const junctionX = junctions[i].x;
+      const transition = direction > 0 ? (front - (junctionX - 40)) / 80 : (junctionX + 40 - front) / 80;
+      if (transition >= 0 && transition <= 1) {
+        const t = transition * transition * (3 - 2 * transition);
+        return tracks.find(track => track.id === route[i]).y * (1 - t) +
+          tracks.find(track => track.id === route[i + 1]).y * t;
+      }
+      if ((direction > 0 && front > junctionX + 40) || (direction < 0 && front < junctionX - 40)) trackIndex = i + 1;
+    }
+    return tracks.find(track => track.id === route[trackIndex]).y;
   }
 
   function getTrainTrackY(x) {
-    const junction = getRouteJunction();
-    return getRouteTrackY(x, TRAIN_WIDTH, level.railway.route, level.train.direction, junction.x);
+    return getRouteTrackY(x, TRAIN_WIDTH, trainRoute, level.train.direction);
   }
 
   function setKey(event, pressed) {
@@ -369,8 +516,8 @@
       trainWaitStartedAt = null;
     }
     const trainMotion = getTrainMotion();
-    if (player.x + PLAYER_W >= level.trainX + 25) {
-      player.x = level.trainX - PLAYER_W - 4;
+    if (player.x + PLAYER_W >= trainStopX + 25) {
+      player.x = trainStopX - PLAYER_W - 4;
       if (trainMotion.waiting) {
         message.textContent = "Red signal — waiting for the occupied track to clear.";
       } else if (trainMotion.progress < 1) {
@@ -510,7 +657,7 @@
   function drawPlatformMarkers() {
     const night = levelIndex === 2;
     for (const platform of level.railway.platforms) {
-      const activeRoute = level.railway.route.includes(platform.track);
+      const activeRoute = platform.id === currentPlatformId;
       const signX = platform.x;
       const signY = FLOOR - 112;
       const boardColor = activeRoute ? level.accent : (night ? "#526078" : "#54716f");
@@ -703,31 +850,32 @@
   }
 
   function drawSignals() {
-    const junction = getRouteJunction();
-    const signalX = junction.x - level.train.direction * 92;
     const occupied = getOccupiedRailBlocks();
-    const targetBlock = Math.floor(junction.x / level.railway.blockLength);
-    const routeBlocked = occupied.has(`${level.railway.route[1]}:${targetBlock}`);
-    for (const [index, track] of level.railway.tracks.entries()) {
-      const isRouteTrack = level.railway.route.includes(track.id);
-      const blocked = isRouteTrack && routeBlocked;
-      const green = !blocked;
-      const activeColor = green ? "#72e0a0" : "#ff746e";
-      const top = track.y - 38;
-      const glow = ctx.createRadialGradient(signalX + 5, top + 12, 1, signalX + 5, top + 12, 22);
-      glow.addColorStop(0, green ? "#72e0a088" : "#ff746e88");
-      glow.addColorStop(1, "#00000000");
-      ctx.fillStyle = glow;
-      ctx.fillRect(signalX - 18, top - 8, 46, 48);
-      roundedRect(signalX, top + 20, 9, track.y - top - 20, 2, "#45515a");
-      roundedRect(signalX - 6, top, 21, 38, 5, "#303b45");
-      roundedRect(signalX - 3, top + 3, 15, 13, 4, blocked ? activeColor : "#59494a");
-      roundedRect(signalX - 3, top + 21, 15, 13, 4, green ? activeColor : "#50484b");
-      ctx.fillStyle = "#ffffffa8";
-      ctx.fillRect(signalX, top + 5, 2, 6);
-      ctx.fillRect(signalX, top + 23, 2, 6);
-      ctx.fillStyle = index === 1 ? "#e7bf78" : "#9c8e79";
-      ctx.fillRect(signalX - 3, track.y - 2, 16, 2);
+    for (const junction of level.railway.junctions) {
+      const signalX = junction.x - level.train.direction * 92;
+      const block = Math.floor(junction.x / level.railway.blockLength);
+      const blockedRoute = occupied.has(`${junction.from}:${block}`) || occupied.has(`${junction.to}:${block}`);
+      for (const trackId of [junction.from, junction.to]) {
+        const track = level.railway.tracks.find(item => item.id === trackId);
+        const blocked = blockedRoute && (trainRoute.includes(trackId) || junction.to === trackId);
+        const green = !blocked;
+        const activeColor = green ? "#72e0a0" : "#ff746e";
+        const top = track.y - 38;
+        const glow = ctx.createRadialGradient(signalX + 5, top + 12, 1, signalX + 5, top + 12, 22);
+        glow.addColorStop(0, green ? "#72e0a088" : "#ff746e88");
+        glow.addColorStop(1, "#00000000");
+        ctx.fillStyle = glow;
+        ctx.fillRect(signalX - 18, top - 8, 46, 48);
+        roundedRect(signalX, top + 20, 9, track.y - top - 20, 2, "#45515a");
+        roundedRect(signalX - 6, top, 21, 38, 5, "#303b45");
+        roundedRect(signalX - 3, top + 3, 15, 13, 4, blocked ? activeColor : "#59494a");
+        roundedRect(signalX - 3, top + 21, 15, 13, 4, green ? activeColor : "#50484b");
+        ctx.fillStyle = "#ffffffa8";
+        ctx.fillRect(signalX, top + 5, 2, 6);
+        ctx.fillRect(signalX, top + 23, 2, 6);
+        ctx.fillStyle = trackId === "T2" ? "#e7bf78" : "#9c8e79";
+        ctx.fillRect(signalX - 3, track.y - 2, 16, 2);
+      }
     }
   }
 
@@ -889,7 +1037,7 @@
   function drawTrafficTrain() {
     const traffic = getTrafficMotion();
     if (!traffic.active) return;
-    const trackY = getRouteTrackY(traffic.x, traffic.width, traffic.route, traffic.direction, traffic.junctionX);
+    const trackY = getRouteTrackY(traffic.x, traffic.width, traffic.route, traffic.direction, traffic.junctions);
     const y = trackY - 78;
     const facingLeft = traffic.direction < 0;
     const front = facingLeft ? traffic.x + 5 : traffic.x + traffic.width - 5;
@@ -1025,6 +1173,7 @@
     lastTime = time;
     elapsed = time;
     update(dt);
+    if (Math.floor(Math.max(0, elapsed - scheduleStartedAt) / GAME_MINUTE_MS) !== lastScheduleMinute) updateScheduleTimes();
     draw();
     requestAnimationFrame(frame);
   }
